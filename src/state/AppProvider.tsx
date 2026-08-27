@@ -1,0 +1,76 @@
+import {
+  createContext,
+  useDeferredValue,
+  useMemo,
+  useReducer,
+  type Dispatch,
+  type ReactNode,
+} from "react";
+import { runTrace } from "../core/algorithm/runTrace";
+import type { Trace } from "../core/trace/types";
+import {
+  createInitialWorkspace,
+  workspaceReducer,
+  type WorkspaceAction,
+  type WorkspaceState,
+} from "./workspaceSlice";
+import {
+  initialSessionState,
+  sessionReducer,
+  type SessionAction,
+  type SessionState,
+} from "./sessionSlice";
+
+/**
+ * State and dispatch are separate contexts on purpose: components that only
+ * dispatch (buttons, tool pickers) never re-render when the trace changes.
+ */
+export const WorkspaceContext = createContext<WorkspaceState | null>(null);
+export const WorkspaceDispatchContext = createContext<Dispatch<WorkspaceAction> | null>(null);
+export const SessionContext = createContext<SessionState | null>(null);
+export const SessionDispatchContext = createContext<Dispatch<SessionAction> | null>(null);
+export const TraceContext = createContext<Trace | null>(null);
+
+export interface AppProviderProps {
+  readonly children: ReactNode;
+  /** Overrides for the starting view — used by tests and by deep links. */
+  readonly initialSession?: Partial<SessionState>;
+  /** Overrides for the starting instance, so a fixture can be injected. */
+  readonly initialWorkspace?: WorkspaceState;
+}
+
+export function AppProvider({ children, initialSession, initialWorkspace }: AppProviderProps) {
+  const [workspace, dispatchWorkspace] = useReducer(
+    workspaceReducer,
+    initialWorkspace,
+    (seed) => seed ?? createInitialWorkspace(),
+  );
+  const [session, dispatchSession] = useReducer(sessionReducer, {
+    ...initialSessionState,
+    ...initialSession,
+  });
+
+  // The trace is derived, not stored. Deferring its inputs keeps typing in the
+  // editor responsive: the graph repaints immediately and the re-run lands a
+  // frame later instead of blocking the keystroke.
+  const topology = useDeferredValue(workspace.document.topology);
+  const algorithm = useDeferredValue(workspace.algorithm);
+  const trace = useMemo(
+    () => runTrace(topology, { params: algorithm }),
+    [topology, algorithm],
+  );
+
+  return (
+    <WorkspaceContext.Provider value={workspace}>
+      <WorkspaceDispatchContext.Provider value={dispatchWorkspace}>
+        <TraceContext.Provider value={trace}>
+          <SessionContext.Provider value={session}>
+            <SessionDispatchContext.Provider value={dispatchSession}>
+              {children}
+            </SessionDispatchContext.Provider>
+          </SessionContext.Provider>
+        </TraceContext.Provider>
+      </WorkspaceDispatchContext.Provider>
+    </WorkspaceContext.Provider>
+  );
+}

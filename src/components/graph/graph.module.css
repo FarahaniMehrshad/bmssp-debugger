@@ -1,0 +1,114 @@
+.canvasPanel {
+  flex: 1.55;
+  min-width: 0;
+}
+
+.legend {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  font-size: 10px;
+  color: #7d8ba6;
+  font-family: var(--font-mono);
+  margin-left: auto;
+}
+
+.hint {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  color: var(--text-dim);
+}
+
+.stage {
+  flex: 1;
+  min-height: 0;
+  position: relative;
+}
+
+.svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+  touch-action: none;
+}
+
+.edgeGroup {
+  cursor: pointer;
+}
+
+.edgePath {
+  transition: stroke 0.18s ease;
+}
+
+.edgeAnimated {
+  stroke-dasharray: 7 5;
+  animation: dash 0.7s linear infinite;
+  filter: drop-shadow(0 0 6px rgba(255, 194, 77, 0.6));
+}
+
+.edgeLabel,
+.vertexLabel,
+.vertexDistance {
+  font-family: var(--font-mono);
+  pointer-events: none;
+}
+
+.edgeLabel {
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.vertexGroup {
+  cursor: pointer;
+}
+
+.vertexLabel {
+  font-size: 13px;
+  font-weight: 700;
+  dominant-baseline: middle;
+}
+
+.vertexDistance {
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.ringPulse {
+  animation: pulseRing 1.1s ease-in-out infinite;
+}
+
+.zoomControls {
+  position: absolute;
+  right: 12px;
+  top: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.zoomButton {
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  border: 1px solid rgba(150, 180, 255, 0.16);
+  background: rgba(12, 20, 36, 0.8);
+  color: #a9b8d4;
+  font-size: 13px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.note {
+  position: absolute;
+  left: 14px;
+  bottom: 12px;
+  right: 14px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--field-border);
+  background: rgba(9, 15, 28, 0.92);
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  color: #bccbe6;
+}

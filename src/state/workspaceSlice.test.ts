@@ -1,0 +1,70 @@
+import { describe, expect, it } from "vitest";
+import { createInitialWorkspace, defaultEdgeWeight, workspaceReducer } from "./workspaceSlice";
+
+const base = createInitialWorkspace();
+
+describe("workspaceReducer", () => {
+  it("starts with a laid-out instance matching the generation params", () => {
+    expect(base.document.topology.order).toBe(base.generation.order);
+    expect(base.document.positions).toHaveLength(base.generation.order);
+    expect(base.document.positions.every((p) => Number.isFinite(p.x) && Number.isFinite(p.y))).toBe(true);
+  });
+
+  it("patches generation params without touching the instance", () => {
+    const next = workspaceReducer(base, { type: "generation/patch", patch: { order: 9 } });
+    expect(next.generation.order).toBe(9);
+    expect(next.document).toBe(base.document);
+  });
+
+  it("regenerates only when asked", () => {
+    const patched = workspaceReducer(base, { type: "generation/patch", patch: { order: 9 } });
+    const regenerated = workspaceReducer(patched, { type: "graph/regenerate" });
+    expect(regenerated.document.topology.order).toBe(9);
+    expect(regenerated.document.positions).toHaveLength(9);
+  });
+
+  it("re-lays out without changing the topology", () => {
+    const next = workspaceReducer(base, { type: "graph/relayout", seed: 1234 });
+    expect(next.document.topology).toBe(base.document.topology);
+    expect(next.document.positions).not.toEqual(base.document.positions);
+  });
+
+  it("keeps the same state object when an edit is a no-op", () => {
+    const existing = base.document.topology.edges[0];
+    const next = workspaceReducer(base, {
+      type: "edge/add",
+      u: existing.u,
+      v: existing.v,
+      weight: 5,
+    });
+    expect(next).toBe(base);
+  });
+
+  it("applies vertex and edge edits", () => {
+    const withVertex = workspaceReducer(base, { type: "vertex/add", at: { x: 1, y: 2 } });
+    expect(withVertex.document.topology.order).toBe(base.document.topology.order + 1);
+
+    const withSource = workspaceReducer(base, { type: "vertex/setSource", id: 3 });
+    expect(withSource.document.topology.source).toBe(3);
+
+    const withWeight = workspaceReducer(base, { type: "edge/setWeight", index: 0, weight: 42 });
+    expect(withWeight.document.topology.edges[0]?.w).toBe(42);
+
+    const withoutEdge = workspaceReducer(base, { type: "edge/remove", index: 0 });
+    expect(withoutEdge.document.topology.edges).toHaveLength(
+      base.document.topology.edges.length - 1,
+    );
+  });
+
+  it("patches algorithm params independently of the graph", () => {
+    const next = workspaceReducer(base, { type: "algorithm/patch", patch: { k: 5 } });
+    expect(next.algorithm).toEqual({ k: 5, t: base.algorithm.t });
+    expect(next.document).toBe(base.document);
+  });
+});
+
+describe("defaultEdgeWeight", () => {
+  it("is the midpoint of the generator's weight range", () => {
+    expect(defaultEdgeWeight({ ...base.generation, weightMin: 2, weightMax: 10 })).toBe(6);
+  });
+});

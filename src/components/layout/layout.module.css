@@ -1,0 +1,80 @@
+.shell {
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background: radial-gradient(1200px 700px at 12% -10%, #12203c 0%, #080c15 55%, #05070d 100%);
+  color: var(--text);
+  overflow: hidden;
+}
+
+.header {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  padding: 12px 20px;
+  border-bottom: 1px solid rgba(150, 180, 255, 0.1);
+  background: var(--chrome-bg);
+  box-shadow: inset 0 1px 0 rgba(190, 215, 255, 0.07);
+}
+
+.brand {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 0.2px;
+  color: var(--text-strong);
+}
+
+.subtitle {
+  font-size: 10.5px;
+  color: #66748f;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.spacer {
+  flex: 1;
+}
+
+.stats {
+  display: flex;
+  gap: 22px;
+  align-items: center;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.statValue {
+  color: #cfdcf5;
+}
+
+.verdict {
+  padding: 3px 9px;
+  border-radius: 6px;
+  font-size: 10.5px;
+}
+
+.verdictOk {
+  background: rgba(63, 208, 201, 0.14);
+  color: #7fe6de;
+}
+
+.verdictBad {
+  background: rgba(255, 122, 138, 0.14);
+  color: #ff9aa6;
+}
+
+.verdictNeutral {
+  background: rgba(150, 180, 255, 0.1);
+  color: #8d9cba;
+}
+
+.main {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  gap: 12px;
+  padding: 12px;
+}

@@ -1,0 +1,58 @@
+import type { AdjacencyIndex, Edge, GraphTopology, VertexId } from "../graph/types";
+import { BinaryHeap } from "../structures/BinaryHeap";
+import { BlockQueue } from "../structures/BlockQueue";
+import type { BlockSnapshot, BoundedBatchQueue } from "../structures/BoundedBatchQueue";
+import type { HeapSnapshot, PriorityQueue } from "../structures/PriorityQueue";
+import type { Snapshotable } from "../structures/Snapshotable";
+import type { Tracer } from "../trace/Tracer";
+import type { LabelStore } from "./LabelStore";
+
+export interface BmsspParameters {
+  /** Branching / pivot threshold. */
+  readonly k: number;
+  /** Level exponent; a level-l call may pull M = 2^((l-1)t) at a time. */
+  readonly t: number;
+}
+
+export const DEFAULT_BMSSP_PARAMETERS: BmsspParameters = { k: 3, t: 2 };
+
+export type TracedQueue = BoundedBatchQueue<VertexId> & Snapshotable<BlockSnapshot>;
+export type TracedHeap = PriorityQueue<VertexId> & Snapshotable<HeapSnapshot>;
+
+/**
+ * Abstract factory for the two containers the paper needs. Injecting it is
+ * what makes Algorithm 3 open for extension: point this at a lock-free queue
+ * and BMSSP itself needs no edit.
+ */
+export interface StructureFactory {
+  createQueue(capacity: number, upperBound: number): TracedQueue;
+  createHeap(): TracedHeap;
+}
+
+export const defaultStructureFactory: StructureFactory = {
+  createQueue: (capacity, upperBound) => new BlockQueue(capacity, upperBound),
+  createHeap: () => new BinaryHeap(),
+};
+
+/** Everything a procedure needs, passed explicitly rather than closed over. */
+export interface ExecutionContext {
+  readonly topology: GraphTopology;
+  readonly adjacency: AdjacencyIndex;
+  readonly params: BmsspParameters;
+  readonly labels: LabelStore;
+  readonly tracer: Tracer;
+  readonly structures: StructureFactory;
+}
+
+export function outgoingEdges(ctx: ExecutionContext, u: VertexId): readonly number[] {
+  return ctx.adjacency.outgoing[u] ?? [];
+}
+
+export function edgeAt(ctx: ExecutionContext, index: number): Edge | undefined {
+  return ctx.topology.edges[index];
+}
+
+/** Top recursion level: ⌈log₂ n / t⌉, at least 1. */
+export function topLevelFor(order: number, t: number): number {
+  return Math.max(1, Math.ceil(Math.log2(Math.max(2, order)) / t));
+}
