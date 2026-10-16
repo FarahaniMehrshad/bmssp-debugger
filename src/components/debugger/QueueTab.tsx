@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { formatNumber } from "../../core/util/format";
+import { formatKey } from "../../core/graph/pathKey";
 import { useCurrentStep } from "../../hooks/useCurrentStep";
 import { buildInsertedBlocks, buildPrependedBlocks, type BlockView } from "../../view/structureView";
 import styles from "./debugger.module.css";
@@ -21,7 +21,7 @@ export function QueueTab() {
           M = <strong>{queue.capacity}</strong>
         </span>
         <span>
-          upper bound B = <strong style={{ color: "var(--amber)" }}>{formatNumber(queue.upperBound)}</strong>
+          upper bound B = <strong style={{ color: "var(--amber)" }}>{formatKey(queue.upperBound)}</strong>
         </span>
         <span>
           |D| = <strong>{queue.size}</strong>

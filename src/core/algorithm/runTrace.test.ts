@@ -81,6 +81,43 @@ describe("solve", () => {
   });
 });
 
+describe("ties (Assumption 2.1)", () => {
+  const solveMatchesOracle = (topology: ReturnType<typeof generateTopology>, k: number, t: number) =>
+    expect(solve(topology, { params: { k, t } })).toEqual(dijkstra(topology, buildAdjacency(topology)));
+
+  it("does not drop vertices when a Pull's separator ties the pulled lengths", () => {
+    // Smallest instance that failed with numeric bounds: D held three keys at
+    // length 22 with M = 2, the separator came back as 22, and the two pulled
+    // vertices were never re-queued — leaving a descendant at ∞.
+    const topology = generateTopology({ ...DEFAULT_GENERATION_PARAMS, order: 10, size: 12, seed: 62 });
+    const trace = runTrace(topology, { params: { k: 2, t: 1 } });
+    expect(trace.correct).toBe(true);
+    expect(trace.distances[7]).toBe(39);
+  });
+
+  it("stays correct on large instances, where equal lengths are everywhere", () => {
+    const topology = generateTopology({ ...DEFAULT_GENERATION_PARAMS, order: 2000, size: 6000, seed: 1 });
+    solveMatchesOracle(topology, 2, 4);
+    solveMatchesOracle(topology, 3, 2);
+  });
+
+  it("stays correct with zero-weight edges and all-equal weights", () => {
+    for (let seed = 1; seed <= 40; seed++) {
+      for (const [weightMin, weightMax] of [[0, 0], [0, 2], [1, 1]] as const) {
+        const topology = generateTopology({
+          ...DEFAULT_GENERATION_PARAMS,
+          order: 12 + seed,
+          size: 2 * (12 + seed),
+          seed,
+          weightMin,
+          weightMax,
+        });
+        solveMatchesOracle(topology, 2, 1);
+      }
+    }
+  });
+});
+
 describe("topLevelFor", () => {
   it("never drops below one level", () => {
     expect(topLevelFor(1, 4)).toBe(1);

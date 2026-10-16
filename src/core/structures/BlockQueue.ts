@@ -1,21 +1,19 @@
+import { compareKeys, keyAtMost, keyLess, type PathKey } from "../graph/pathKey";
 import type { BlockSnapshot, BoundedBatchQueue, PullResult } from "./BoundedBatchQueue";
-import type { KeyedValue, Snapshotable } from "./Snapshotable";
+import type { KeyedValue, Ranked, Snapshotable } from "./Snapshotable";
 
 interface Entry {
   key: number;
-  value: number;
+  rank: PathKey;
 }
 
 interface BoundedBlock {
-  bound: number;
+  bound: PathKey;
   items: Entry[];
 }
 
-/** Block ordering: by value, ties left in arrival order (Array#sort is stable). */
-const byValue = (a: Entry, b: Entry): number => a.value - b.value;
-
-/** Pull ordering: ties broken by vertex id so a pull is fully deterministic. */
-const byValueThenKey = (a: Entry, b: Entry): number => a.value - b.value || a.key - b.key;
+/** Ranks are unique per vertex, so this is a strict total order on entries. */
+const byRank = (a: Entry, b: Entry): number => compareKeys(a.rank, b.rank) || a.key - b.key;
 
 /**
  * Block-list realisation of Lemma 3.3.
@@ -26,12 +24,12 @@ const byValueThenKey = (a: Entry, b: Entry): number => a.value - b.value || a.ke
  */
 export class BlockQueue implements BoundedBatchQueue<number>, Snapshotable<BlockSnapshot> {
   private readonly capacity: number;
-  private readonly upperBound: number;
+  private readonly upperBound: PathKey;
   private prepended: Entry[][] = [];
   private inserted: BoundedBlock[];
-  private readonly valueOf = new Map<number, number>();
+  private readonly rankOf = new Map<number, PathKey>();
 
-  constructor(capacity: number, upperBound: number) {
+  constructor(capacity: number, upperBound: PathKey) {
     this.capacity = Math.max(1, capacity | 0);
     this.upperBound = upperBound;
     this.inserted = [{ bound: upperBound, items: [] }];
@@ -48,42 +46,42 @@ export class BlockQueue implements BoundedBatchQueue<number>, Snapshotable<Block
     return this.size === 0;
   }
 
-  insert(key: number, value: number): boolean {
-    const previous = this.valueOf.get(key);
+  insert(key: number, rank: PathKey): boolean {
+    const previous = this.rankOf.get(key);
     if (previous !== undefined) {
-      if (previous <= value) return false;
+      if (keyAtMost(previous, rank)) return false;
       this.removeKey(key);
     }
-    this.valueOf.set(key, value);
+    this.rankOf.set(key, rank);
 
-    let index = this.inserted.findIndex((block) => value <= block.bound);
+    let index = this.inserted.findIndex((block) => keyAtMost(rank, block.bound));
     if (index < 0) index = this.inserted.length - 1;
     const block = this.inserted[index] as BoundedBlock;
-    block.items.push({ key, value });
-    block.items.sort(byValue);
+    block.items.push({ key, rank });
+    block.items.sort(byRank);
     if (block.items.length > this.capacity) this.split(index);
     return true;
   }
 
-  batchPrepend(pairs: readonly KeyedValue<number>[]): number {
-    const staged = new Map<number, number>();
-    for (const { key, value } of pairs) {
-      const current = this.valueOf.get(key);
-      // An existing value that is at least as good wins, unless this key was
+  batchPrepend(items: readonly Ranked<number>[]): number {
+    const staged = new Map<number, PathKey>();
+    for (const { key, rank } of items) {
+      const current = this.rankOf.get(key);
+      // An existing rank that is at least as good wins, unless this key was
       // already accepted earlier in the same batch (in which case it has
       // already left the blocks and must be re-landed).
-      if (current !== undefined && current <= value && !staged.has(key)) continue;
+      if (current !== undefined && keyAtMost(current, rank) && !staged.has(key)) continue;
       if (current !== undefined) this.removeKey(key);
       const best = staged.get(key);
-      if (best === undefined || best > value) staged.set(key, value);
+      if (best === undefined || keyLess(rank, best)) staged.set(key, rank);
     }
 
     const entries: Entry[] = [...staged.entries()]
-      .map(([key, value]) => ({ key, value }))
-      .sort(byValue);
+      .map(([key, rank]) => ({ key, rank }))
+      .sort(byRank);
     if (entries.length === 0) return 0;
 
-    for (const entry of entries) this.valueOf.set(entry.key, entry.value);
+    for (const entry of entries) this.rankOf.set(entry.key, entry.rank);
 
     const blocks: Entry[][] = [];
     if (entries.length <= this.capacity) {
@@ -100,25 +98,25 @@ export class BlockQueue implements BoundedBatchQueue<number>, Snapshotable<Block
     const candidates = [
       ...this.collectPrefix(this.prepended),
       ...this.collectPrefix(this.inserted.map((b) => b.items)),
-    ].sort(byValueThenKey);
+    ].sort(byRank);
 
     const exhausted = this.size <= this.capacity;
     const chosen = exhausted ? candidates.slice() : candidates.slice(0, this.capacity);
 
     for (const entry of chosen) this.removeEntry(entry);
     const remaining = exhausted ? null : this.minRemaining();
-    for (const entry of chosen) this.valueOf.delete(entry.key);
+    for (const entry of chosen) this.rankOf.delete(entry.key);
     this.compact();
 
     return {
       separator: remaining ?? this.upperBound,
-      items: chosen.map((e) => ({ key: e.key, value: e.value })),
+      items: chosen.map((e) => ({ key: e.key, rank: e.rank })),
     };
   }
 
   snapshot(): BlockSnapshot {
     const copy = (items: readonly Entry[]): KeyedValue<number>[] =>
-      items.map((e) => ({ key: e.key, value: e.value }));
+      items.map((e) => ({ key: e.key, value: e.rank.dist }));
     return {
       capacity: this.capacity,
       upperBound: this.upperBound,
@@ -144,7 +142,7 @@ export class BlockQueue implements BoundedBatchQueue<number>, Snapshotable<Block
     const middle = Math.ceil(block.items.length / 2);
     const low = block.items.slice(0, middle);
     const high = block.items.slice(middle);
-    const lowBound = high.length > 0 ? (high[0] as Entry).value : block.bound;
+    const lowBound = high.length > 0 ? (high[0] as Entry).rank : block.bound;
     this.inserted.splice(
       index,
       1,
@@ -174,13 +172,13 @@ export class BlockQueue implements BoundedBatchQueue<number>, Snapshotable<Block
     this.removeKey(entry.key);
   }
 
-  private minRemaining(): number | null {
-    let min: number | null = null;
+  private minRemaining(): PathKey | null {
+    let min: PathKey | null = null;
     for (const block of this.prepended) {
-      for (const e of block) if (min === null || e.value < min) min = e.value;
+      for (const e of block) if (min === null || keyLess(e.rank, min)) min = e.rank;
     }
     for (const block of this.inserted) {
-      for (const e of block.items) if (min === null || e.value < min) min = e.value;
+      for (const e of block.items) if (min === null || keyLess(e.rank, min)) min = e.rank;
     }
     return min;
   }

@@ -1,4 +1,5 @@
 import { vertexLabel } from "../graph/labels";
+import { formatKey, formatKeys, keyLess, TIE_NOTE, type PathKey } from "../graph/pathKey";
 import type { VertexId } from "../graph/types";
 import { formatNumber } from "../util/format";
 import { edgeAt, outgoingEdges, type ExecutionContext } from "./ExecutionContext";
@@ -18,7 +19,7 @@ export interface PivotResult {
  */
 export function findPivots(
   ctx: ExecutionContext,
-  bound: number,
+  bound: PathKey,
   sources: ReadonlySet<VertexId>,
 ): PivotResult {
   const { labels, tracer, params } = ctx;
@@ -28,12 +29,12 @@ export function findPivots(
   const frame = tracer.open(
     "FindPivots",
     { bound, sources: [...sources] },
-    { B: bound, S: [...sources], k },
+    { B: formatKey(bound), S: [...sources], k },
   );
   tracer.emit(
     1,
     { sets: { S: [...sources] } },
-    `FindPivots(B=${formatNumber(bound)}, |S|=${sources.size})`,
+    `FindPivots(B=${formatKey(bound)}, |S|=${sources.size})`,
   );
 
   const witnesses = new Set<VertexId>(sources);
@@ -69,11 +70,11 @@ export function findPivots(
           sets: { W: [...witnesses], Wi: [...discovered] },
         });
 
-        const improves = candidate <= d[v];
+        const improves = labels.improves(u, v, edge.w);
         tracer.emit(
           7,
           { edge: edgeIndex, probe: true, sets: { W: [...witnesses], Wi: [...discovered] } },
-          `${formatNumber(d[u])} + ${edge.w} = ${formatNumber(candidate)} ${improves ? "≤" : ">"} d̂[${vertexLabel(v)}]=${formatNumber(d[v])}`,
+          `${formatNumber(d[u])} + ${edge.w} = ${formatNumber(candidate)} ${improves ? "≤" : ">"} d̂[${vertexLabel(v)}]=${formatNumber(d[v])}${candidate === d[v] ? TIE_NOTE : ""}`,
         );
         if (!improves) continue;
 
@@ -84,11 +85,13 @@ export function findPivots(
           `relax → d̂[${vertexLabel(v)}] = ${formatNumber(candidate)}`,
         );
 
-        const withinBound = candidate < bound;
+        const reached = labels.keyOf(v);
+        const withinBound = keyLess(reached, bound);
+        const [shownReached, shownBound] = formatKeys(reached, bound);
         tracer.emit(
           9,
           { edge: edgeIndex, relaxed: v, sets: { W: [...witnesses], Wi: [...discovered] } },
-          `${formatNumber(candidate)} ${withinBound ? "<" : "≥"} B=${formatNumber(bound)}`,
+          `${shownReached} ${withinBound ? "<" : "≥"} B=${shownBound}`,
         );
         if (!withinBound) continue;
 
@@ -166,20 +169,22 @@ export function findPivots(
 /**
  * Line 15 — F = {(u,v) ∈ E : u,v ∈ W, d̂[v] = d̂[u] + w}.
  *
- * The first tight in-edge wins, which stands in for Assumption 2.1's
- * lexicographic tie-break: without it a vertex reachable by two equally long
- * paths would get two parents and F would not be a forest.
+ * Under Assumption 2.1 an edge is tight only if v's recorded path runs
+ * through u, so each vertex has at most one tight in-edge — except for
+ * parallel copies of the same edge, where the first one wins.
  */
 function buildTightForest(
   ctx: ExecutionContext,
   witnesses: ReadonlySet<VertexId>,
 ): { forest: number[]; parentOf: Map<VertexId, VertexId> } {
-  const d = ctx.labels.distances;
+  const { distances: d, hops, predecessors } = ctx.labels;
   const forest: number[] = [];
   const parentOf = new Map<VertexId, VertexId>();
   ctx.topology.edges.forEach((edge, index) => {
     if (!witnesses.has(edge.u) || !witnesses.has(edge.v)) return;
     if (d[edge.v] !== d[edge.u] + edge.w) return;
+    // Tight under Assumption 2.1: v's recorded path is u's path plus this edge.
+    if (hops[edge.v] !== hops[edge.u] + 1 || predecessors[edge.v] !== edge.u) return;
     if (parentOf.has(edge.v)) return;
     parentOf.set(edge.v, edge.u);
     forest.push(index);

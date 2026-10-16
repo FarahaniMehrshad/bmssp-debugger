@@ -1,6 +1,15 @@
 import { vertexLabel } from "../graph/labels";
+import {
+  formatKey,
+  formatKeys,
+  keyInRange,
+  keyLess,
+  minKey,
+  TIE_NOTE,
+  type PathKey,
+} from "../graph/pathKey";
 import type { VertexId } from "../graph/types";
-import type { KeyedValue } from "../structures/Snapshotable";
+import type { Ranked } from "../structures/Snapshotable";
 import { formatNumber } from "../util/format";
 import { baseCase, type BoundedResult } from "./baseCase";
 import { edgeAt, outgoingEdges, type ExecutionContext } from "./ExecutionContext";
@@ -12,13 +21,16 @@ import { findPivots } from "./findPivots";
  * Shrinks the frontier with FindPivots, then repeatedly pulls the smallest
  * batch out of D and recurses one level down. Each iteration folds the
  * returned U back in by relaxing its out-edges, routing each improved vertex
- * either into D (value in [B_i, B)) or into the batch-prepend set K
- * (value in [B′_i, B_i)).
+ * either into D (rank in [B_i, B)) or into the batch-prepend set K
+ * (rank in [B′_i, B_i)).
+ *
+ * Every bound is a `PathKey`, so all of these intervals are strict even when
+ * many vertices share a distance (Assumption 2.1).
  */
 export function bmssp(
   ctx: ExecutionContext,
   level: number,
-  bound: number,
+  bound: PathKey,
   sources: ReadonlySet<VertexId>,
 ): BoundedResult {
   const { labels, tracer, params, structures } = ctx;
@@ -28,12 +40,12 @@ export function bmssp(
   const frame = tracer.open(
     "BMSSP",
     { level, bound, sources: [...sources] },
-    { l: level, B: bound, S: [...sources], k, t },
+    { l: level, B: formatKey(bound), S: [...sources], k, t },
   );
   tracer.emit(
     1,
     { sets: { S: [...sources] } },
-    `BMSSP(l=${level}, B=${formatNumber(bound)}, |S|=${sources.size})`,
+    `BMSSP(l=${level}, B=${formatKey(bound)}, |S|=${sources.size})`,
   );
 
   const atBase = level === 0;
@@ -46,7 +58,7 @@ export function bmssp(
   if (atBase) {
     tracer.emit(3, { sets: { S: [...sources] } }, "call BaseCase");
     const result = baseCase(ctx, bound, sources);
-    frame.locals["B′"] = result.boundPrime;
+    frame.locals["B′"] = formatKey(result.boundPrime);
     frame.locals.U = [...result.complete];
     tracer.close(
       frame,
@@ -78,10 +90,10 @@ export function bmssp(
   tracer.emit(
     5,
     { sets: { P: [...pivots], W: [...witnesses] } },
-    `D.Initialize(M=${capacity}, B=${formatNumber(bound)})`,
+    `D.Initialize(M=${capacity}, B=${formatKey(bound)})`,
   );
 
-  for (const x of pivots) queue.insert(x, d[x]);
+  for (const x of pivots) queue.insert(x, labels.keyOf(x));
   tracer.emit(
     6,
     { sets: { P: [...pivots], W: [...witnesses] } },
@@ -89,16 +101,17 @@ export function bmssp(
   );
 
   // Line 7 — with the P = ∅ convention that B′₀ falls back to B.
-  const initialBoundPrime = pivots.size > 0 ? Math.min(...[...pivots].map((v) => d[v])) : bound;
+  const initialBoundPrime =
+    pivots.size > 0 ? [...pivots].map((v) => labels.keyOf(v)).reduce(minKey) : bound;
   const complete = new Set<VertexId>();
   frame.locals.i = 0;
-  frame.locals["B′₀"] = initialBoundPrime;
-  frame.locals["B′_i"] = initialBoundPrime;
+  frame.locals["B′₀"] = formatKey(initialBoundPrime);
+  frame.locals["B′_i"] = formatKey(initialBoundPrime);
   frame.locals.U = complete;
   tracer.emit(
     7,
     { sets: { P: [...pivots], W: [...witnesses] } },
-    `B′₀ = ${formatNumber(initialBoundPrime)}`,
+    `B′₀ = ${formatKey(initialBoundPrime)}`,
   );
 
   const workCap = k * Math.pow(2, level * t);
@@ -126,22 +139,22 @@ export function bmssp(
     const subFrontier = new Set<VertexId>(pulled.items.map((item) => item.key));
     const subBound = pulled.separator;
     frame.locals["S_i"] = subFrontier;
-    frame.locals["B_i"] = subBound;
+    frame.locals["B_i"] = formatKey(subBound);
     tracer.emit(
       10,
       { sets: { U: [...complete], Si: [...subFrontier] }, pulled: [...subFrontier] },
-      `Pull → |S_i| = ${subFrontier.size}, separator B_i = ${formatNumber(subBound)}`,
+      `Pull → |S_i| = ${subFrontier.size}, separator B_i = ${formatKey(subBound)}`,
     );
 
     const sub = bmssp(ctx, level - 1, subBound, subFrontier);
     boundPrimeI = sub.boundPrime;
     const subComplete = sub.complete;
-    frame.locals["B′_i"] = boundPrimeI;
+    frame.locals["B′_i"] = formatKey(boundPrimeI);
     frame.locals["U_i"] = subComplete;
     tracer.emit(
       11,
       { sets: { U: [...complete], Ui: [...subComplete], Si: [...subFrontier] } },
-      `returned B′_i = ${formatNumber(boundPrimeI)}, |U_i| = ${subComplete.size}`,
+      `returned B′_i = ${formatKey(boundPrimeI)}, |U_i| = ${subComplete.size}`,
     );
 
     for (const v of subComplete) complete.add(v);
@@ -151,7 +164,7 @@ export function bmssp(
       `|U| = ${complete.size}`,
     );
 
-    const carryBack: KeyedValue<VertexId>[] = [];
+    const carryBack: Ranked<VertexId>[] = [];
     frame.locals.K = [];
     tracer.emit(13, { sets: { U: [...complete], Ui: [...subComplete] } });
 
@@ -173,11 +186,11 @@ export function bmssp(
 
         // `≤` rather than `<` on purpose (Remark 3.4): it lets a parent reuse
         // relaxations already performed by a deeper, partially-run call.
-        const improves = candidate <= d[v];
+        const improves = labels.improves(u, v, edge.w);
         tracer.emit(
           15,
           { edge: edgeIndex, probe: true, sets: { U: [...complete], Ui: [...subComplete] } },
-          `${formatNumber(candidate)} ${improves ? "≤" : ">"} d̂[${vertexLabel(v)}] = ${formatNumber(d[v])}`,
+          `${formatNumber(candidate)} ${improves ? "≤" : ">"} d̂[${vertexLabel(v)}] = ${formatNumber(d[v])}${candidate === d[v] ? TIE_NOTE : ""}`,
         );
         if (!improves) continue;
 
@@ -188,14 +201,16 @@ export function bmssp(
           `d̂[${vertexLabel(v)}] = ${formatNumber(candidate)}`,
         );
 
-        const forQueue = candidate >= subBound && candidate < bound;
+        const reached = labels.keyOf(v);
+        const forQueue = keyInRange(reached, subBound, bound);
+        const [shownReached, shownLo, shownHi] = formatKeys(reached, subBound, bound);
         tracer.emit(
           17,
           { edge: edgeIndex, relaxed: v, sets: { U: [...complete], Ui: [...subComplete] } },
-          `${formatNumber(candidate)} ∈ [${formatNumber(subBound)}, ${formatNumber(bound)}) ? ${forQueue ? "yes → Insert" : "no"}`,
+          `${shownReached} ∈ [${shownLo}, ${shownHi}) ? ${forQueue ? "yes → Insert" : "no"}`,
         );
         if (forQueue) {
-          queue.insert(v, candidate);
+          queue.insert(v, reached);
           tracer.emit(
             18,
             { edge: edgeIndex, relaxed: v, sets: { U: [...complete], Ui: [...subComplete] } },
@@ -204,15 +219,16 @@ export function bmssp(
           continue;
         }
 
-        const forCarryBack = candidate >= boundPrimeI && candidate < subBound;
+        const forCarryBack = keyInRange(reached, boundPrimeI, subBound);
+        const [shownAgain, shownFloor, shownSeparator] = formatKeys(reached, boundPrimeI, subBound);
         tracer.emit(
           19,
           { edge: edgeIndex, relaxed: v, sets: { U: [...complete], Ui: [...subComplete] } },
-          `${formatNumber(candidate)} ∈ [${formatNumber(boundPrimeI)}, ${formatNumber(subBound)}) ? ${forCarryBack ? "yes → K" : "no"}`,
+          `${shownAgain} ∈ [${shownFloor}, ${shownSeparator}) ? ${forCarryBack ? "yes → K" : "no"}`,
         );
         if (forCarryBack) {
-          carryBack.push({ key: v, value: candidate });
-          frame.locals.K = carryBack.map((p) => `${vertexLabel(p.key)}:${formatNumber(p.value)}`);
+          carryBack.push({ key: v, rank: reached });
+          frame.locals.K = carryBack.map((p) => `${vertexLabel(p.key)}:${formatNumber(p.rank.dist)}`);
           tracer.emit(20, {
             edge: edgeIndex,
             relaxed: v,
@@ -222,9 +238,10 @@ export function bmssp(
       }
     }
 
+    const floor = boundPrimeI;
     const unfinished = [...subFrontier]
-      .filter((v) => d[v] >= boundPrimeI && d[v] < subBound)
-      .map((v) => ({ key: v, value: d[v] }));
+      .map((v) => ({ key: v, rank: labels.keyOf(v) }))
+      .filter((item) => keyInRange(item.rank, floor, subBound));
     const prepended = queue.batchPrepend([...carryBack, ...unfinished]);
     tracer.emit(
       21,
@@ -233,17 +250,17 @@ export function bmssp(
     );
   }
 
-  const boundPrime = exhausted ? bound : Math.min(boundPrimeI, bound);
-  const harvested = [...witnesses].filter((v) => d[v] < boundPrime);
+  const boundPrime = exhausted ? bound : minKey(boundPrimeI, bound);
+  const harvested = [...witnesses].filter((v) => keyLess(labels.keyOf(v), boundPrime));
   for (const v of harvested) complete.add(v);
   labels.settleAll(complete);
-  frame.locals["B′"] = boundPrime;
+  frame.locals["B′"] = formatKey(boundPrime);
   frame.locals.U = complete;
 
   tracer.emit(
     22,
     { sets: { U: [...complete], W: [...witnesses] } },
-    `${exhausted ? "successful" : "partial"} execution · B′ = ${formatNumber(boundPrime)} · |U| = ${complete.size} (+${harvested.length} from W)`,
+    `${exhausted ? "successful" : "partial"} execution · B′ = ${formatKey(boundPrime)} · |U| = ${complete.size} (+${harvested.length} from W)`,
   );
   tracer.close(
     frame,

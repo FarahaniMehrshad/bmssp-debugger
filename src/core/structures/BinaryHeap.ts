@@ -1,12 +1,16 @@
+import { compareKeys, type PathKey } from "../graph/pathKey";
 import type { HeapSnapshot, PriorityQueue } from "./PriorityQueue";
-import type { KeyedValue, Snapshotable } from "./Snapshotable";
+import type { Ranked, Snapshotable } from "./Snapshotable";
 
 interface Entry {
   key: number;
-  value: number;
+  rank: PathKey;
 }
 
-/** Array-backed binary min-heap with a key -> index map for decrease-key. */
+/**
+ * Array-backed binary min-heap with a key -> index map for decrease-key,
+ * ordered by full `PathKey` so equal lengths still extract deterministically.
+ */
 export class BinaryHeap implements PriorityQueue<number>, Snapshotable<HeapSnapshot> {
   private readonly entries: Entry[] = [];
   private readonly indexOf = new Map<number, number>();
@@ -19,26 +23,26 @@ export class BinaryHeap implements PriorityQueue<number>, Snapshotable<HeapSnaps
     return this.indexOf.has(key);
   }
 
-  insert(key: number, value: number): void {
+  insert(key: number, rank: PathKey): void {
     if (this.indexOf.has(key)) {
-      this.decreaseKey(key, value);
+      this.decreaseKey(key, rank);
       return;
     }
-    this.entries.push({ key, value });
+    this.entries.push({ key, rank });
     this.indexOf.set(key, this.entries.length - 1);
     this.siftUp(this.entries.length - 1);
   }
 
-  decreaseKey(key: number, value: number): void {
+  decreaseKey(key: number, rank: PathKey): void {
     const i = this.indexOf.get(key);
     if (i === undefined) return;
     const entry = this.entries[i];
-    if (!entry || value > entry.value) return;
-    entry.value = value;
+    if (!entry || compareKeys(rank, entry.rank) > 0) return;
+    entry.rank = rank;
     this.siftUp(i);
   }
 
-  extractMin(): KeyedValue<number> {
+  extractMin(): Ranked<number> {
     const top = this.entries[0];
     if (!top) throw new RangeError("extractMin on an empty heap");
     const last = this.entries.pop() as Entry;
@@ -48,11 +52,15 @@ export class BinaryHeap implements PriorityQueue<number>, Snapshotable<HeapSnaps
       this.indexOf.set(last.key, 0);
       this.siftDown(0);
     }
-    return { key: top.key, value: top.value };
+    return { key: top.key, rank: top.rank };
   }
 
   snapshot(): HeapSnapshot {
-    return this.entries.map((e) => ({ key: e.key, value: e.value }));
+    return this.entries.map((e) => ({ key: e.key, value: e.rank.dist }));
+  }
+
+  private less(i: number, j: number): boolean {
+    return compareKeys((this.entries[i] as Entry).rank, (this.entries[j] as Entry).rank) < 0;
   }
 
   private swap(i: number, j: number): void {
@@ -68,7 +76,7 @@ export class BinaryHeap implements PriorityQueue<number>, Snapshotable<HeapSnaps
     let i = start;
     while (i > 0) {
       const parent = (i - 1) >> 1;
-      if ((this.entries[parent] as Entry).value <= (this.entries[i] as Entry).value) break;
+      if (!this.less(i, parent)) break;
       this.swap(i, parent);
       i = parent;
     }
@@ -80,12 +88,8 @@ export class BinaryHeap implements PriorityQueue<number>, Snapshotable<HeapSnaps
       const left = 2 * i + 1;
       const right = left + 1;
       let smallest = i;
-      if (left < this.entries.length && (this.entries[left] as Entry).value < (this.entries[smallest] as Entry).value) {
-        smallest = left;
-      }
-      if (right < this.entries.length && (this.entries[right] as Entry).value < (this.entries[smallest] as Entry).value) {
-        smallest = right;
-      }
+      if (left < this.entries.length && this.less(left, smallest)) smallest = left;
+      if (right < this.entries.length && this.less(right, smallest)) smallest = right;
       if (smallest === i) break;
       this.swap(i, smallest);
       i = smallest;

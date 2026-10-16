@@ -1,11 +1,12 @@
 import { vertexLabel } from "../graph/labels";
+import { formatKey, formatKeys, keyLess, maxKey, type PathKey } from "../graph/pathKey";
 import type { VertexId } from "../graph/types";
 import { formatNumber } from "../util/format";
 import { edgeAt, outgoingEdges, type ExecutionContext } from "./ExecutionContext";
 
 export interface BoundedResult {
   /** B′ — the new upper bound this call vouches for. */
-  readonly boundPrime: number;
+  readonly boundPrime: PathKey;
   /** U — vertices whose distance is now final below B′. */
   readonly complete: Set<VertexId>;
 }
@@ -19,7 +20,7 @@ export interface BoundedResult {
  */
 export function baseCase(
   ctx: ExecutionContext,
-  bound: number,
+  bound: PathKey,
   sources: ReadonlySet<VertexId>,
 ): BoundedResult {
   const { labels, tracer, params, structures } = ctx;
@@ -30,12 +31,12 @@ export function baseCase(
   const frame = tracer.open(
     "BaseCase",
     { bound, sources: [...sources] },
-    { B: bound, S: [...sources], x: start, k },
+    { B: formatKey(bound), S: [...sources], x: start, k },
   );
   tracer.emit(
     1,
     { sets: { S: [...sources] }, node: start },
-    `BaseCase(B=${formatNumber(bound)}, x=${vertexLabel(start)})`,
+    `BaseCase(B=${formatKey(bound)}, x=${vertexLabel(start)})`,
   );
 
   const settledHere = new Set<VertexId>(sources);
@@ -44,7 +45,7 @@ export function baseCase(
 
   const heap = structures.createHeap();
   tracer.attachHeap(frame, heap);
-  heap.insert(start, d[start]);
+  heap.insert(start, labels.keyOf(start));
   tracer.emit(
     3,
     { sets: { U0: [...settledHere] }, node: start },
@@ -66,7 +67,7 @@ export function baseCase(
     tracer.emit(
       5,
       { node: u, sets: { U0: [...settledHere] } },
-      `ExtractMin → ⟨${vertexLabel(u)}, ${formatNumber(min.value)}⟩`,
+      `ExtractMin → ⟨${vertexLabel(u)}, ${formatNumber(min.rank.dist)}⟩`,
     );
 
     settledHere.add(u);
@@ -88,11 +89,13 @@ export function baseCase(
 
       tracer.emit(7, { edge: edgeIndex, sets: { U0: [...settledHere] } });
 
-      const admissible = candidate <= d[v] && candidate < bound;
+      const candidateKey = labels.candidateKey(u, v, edge.w);
+      const admissible = labels.improves(u, v, edge.w) && keyLess(candidateKey, bound);
+      const [shownCandidate, shownBound] = formatKeys(candidateKey, bound);
       tracer.emit(
         8,
         { edge: edgeIndex, probe: true, sets: { U0: [...settledHere] } },
-        `${formatNumber(candidate)} vs d̂[${vertexLabel(v)}]=${formatNumber(d[v])}, B=${formatNumber(bound)} → ${admissible ? "relax" : "skip"}`,
+        `${shownCandidate} vs d̂[${vertexLabel(v)}]=${formatNumber(d[v])}, B=${shownBound} → ${admissible ? "relax" : "skip"}`,
       );
       if (!admissible) continue;
 
@@ -111,11 +114,11 @@ export function baseCase(
       );
 
       if (fresh) {
-        heap.insert(v, candidate);
+        heap.insert(v, labels.keyOf(v));
         tracer.emit(11, { edge: edgeIndex, relaxed: v, sets: { U0: [...settledHere] } });
       } else {
         tracer.emit(12, { edge: edgeIndex, sets: { U0: [...settledHere] } });
-        heap.decreaseKey(v, candidate);
+        heap.decreaseKey(v, labels.keyOf(v));
         tracer.emit(13, { edge: edgeIndex, relaxed: v, sets: { U0: [...settledHere] } });
       }
     }
@@ -128,27 +131,28 @@ export function baseCase(
     `|U₀|=${settledHere.size} ${successful ? "≤" : ">"} k=${k}`,
   );
 
-  let boundPrime: number;
+  let boundPrime: PathKey;
   let complete: Set<VertexId>;
   if (successful) {
     boundPrime = bound;
     complete = new Set(settledHere);
-    frame.locals["B′"] = boundPrime;
+    frame.locals["B′"] = formatKey(boundPrime);
     frame.locals.U = complete;
     tracer.emit(
       15,
       { sets: { U: [...complete] } },
-      `successful: B′ = B = ${formatNumber(bound)}, |U| = ${complete.size}`,
+      `successful: B′ = B = ${formatKey(bound)}, |U| = ${complete.size}`,
     );
   } else {
-    boundPrime = Math.max(...[...settledHere].map((v) => d[v]));
-    complete = new Set([...settledHere].filter((v) => d[v] < boundPrime));
-    frame.locals["B′"] = boundPrime;
+    boundPrime = [...settledHere].map((v) => labels.keyOf(v)).reduce(maxKey);
+    const below = boundPrime;
+    complete = new Set([...settledHere].filter((v) => keyLess(labels.keyOf(v), below)));
+    frame.locals["B′"] = formatKey(boundPrime);
     frame.locals.U = complete;
     tracer.emit(
       17,
       { sets: { U: [...complete] } },
-      `partial: B′ = ${formatNumber(boundPrime)}, |U| = ${complete.size}`,
+      `partial: B′ = ${formatKey(boundPrime)}, |U| = ${complete.size}`,
     );
   }
 

@@ -1,3 +1,4 @@
+import type { PathKey } from "../graph/pathKey";
 import type { VertexId } from "../graph/types";
 import type { BlockSnapshot } from "../structures/BoundedBatchQueue";
 import type { HeapSnapshot } from "../structures/PriorityQueue";
@@ -46,7 +47,7 @@ export type FrameStatus = "running" | "done" | "success" | "partial" | "early" |
 
 export interface FrameArgs {
   readonly level?: number;
-  readonly bound: number;
+  readonly bound: PathKey;
   readonly sources: readonly VertexId[];
 }
 
@@ -59,7 +60,7 @@ export type FrameReturn =
     }
   | {
       readonly kind: "bounded";
-      readonly boundPrime: number;
+      readonly boundPrime: PathKey;
       readonly complete: readonly VertexId[];
       readonly partial: boolean;
     };

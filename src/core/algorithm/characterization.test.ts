@@ -14,6 +14,11 @@ import { runTrace } from "./runTrace";
  *
  * If one of these fails, the algorithm's observable behaviour changed. Confirm
  * that was intended, then re-capture.
+ *
+ * Re-captured once, deliberately, when bounds became Assumption 2.1 path keys
+ * ⟨length, hops, vertex⟩: with plain numeric bounds a Pull whose separator
+ * tied the pulled values silently dropped vertices (see the BlockQueue and
+ * runTrace regression tests).
  */
 function digest(input: string): string {
   let hash = 5381;
@@ -31,7 +36,7 @@ describe("trace characterization", () => {
       steps: trace.steps.length,
       frames: trace.frames.length,
       digest: traceDigest(trace.steps),
-    }).toEqual({ steps: 447, frames: 20, digest: "862f5188" });
+    }).toEqual({ steps: 409, frames: 18, digest: "61fbe33b" });
   });
 
   it("matches the golden trace for the default instance (n=24, k=3, t=2)", () => {
@@ -40,7 +45,7 @@ describe("trace characterization", () => {
       steps: trace.steps.length,
       frames: trace.frames.length,
       digest: traceDigest(trace.steps),
-    }).toEqual({ steps: 1120, frames: 36, digest: "7e6f7776" });
+    }).toEqual({ steps: 1117, frames: 36, digest: "fed24395" });
   });
 
   it("matches the golden trace for a deep, sparse instance (k=1, t=1)", () => {
@@ -52,7 +57,7 @@ describe("trace characterization", () => {
       steps: trace.steps.length,
       frames: trace.frames.length,
       digest: traceDigest(trace.steps),
-    }).toEqual({ steps: 1553, frames: 76, digest: "d941a098" });
+    }).toEqual({ steps: 1551, frames: 76, digest: "774dba11" });
   });
 
   it("generates the same topology for a given seed", () => {

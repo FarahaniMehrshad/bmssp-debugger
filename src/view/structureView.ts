@@ -1,4 +1,5 @@
 import { vertexLabel } from "../core/graph/labels";
+import { formatKey } from "../core/graph/pathKey";
 import type { BlockSnapshot } from "../core/structures/BoundedBatchQueue";
 import type { HeapSnapshot } from "../core/structures/PriorityQueue";
 import { formatNumber } from "../core/util/format";
@@ -19,7 +20,7 @@ export function buildPrependedBlocks(queue: BlockSnapshot | null): BlockView[] {
 export function buildInsertedBlocks(queue: BlockSnapshot | null): BlockView[] {
   if (!queue) return [];
   return queue.inserted.map((block) => ({
-    title: `≤ ${formatNumber(block.bound)}`,
+    title: `≤ ${formatKey(block.bound)}`,
     items: block.items.map((entry) => `${vertexLabel(entry.key)}:${formatNumber(entry.value)}`),
   }));
 }

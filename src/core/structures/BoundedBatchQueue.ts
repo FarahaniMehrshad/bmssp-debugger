@@ -1,9 +1,13 @@
-import type { KeyedValue } from "./Snapshotable";
+import type { PathKey } from "../graph/pathKey";
+import type { KeyedValue, Ranked } from "./Snapshotable";
 
 export interface PullResult<K> {
-  /** The separator value the paper calls `x`: an upper bound on what was pulled. */
-  readonly separator: number;
-  readonly items: readonly KeyedValue<K>[];
+  /**
+   * The separator the paper calls `x`: strictly above every pulled rank and
+   * at most every rank left behind (ranks are unique under Assumption 2.1).
+   */
+  readonly separator: PathKey;
+  readonly items: readonly Ranked<K>[];
 }
 
 /**
@@ -18,16 +22,17 @@ export interface PullResult<K> {
 export interface BoundedBatchQueue<K> {
   readonly size: number;
   isEmpty(): boolean;
-  /** Returns false when an existing, at-least-as-good value was kept. */
-  insert(key: K, value: number): boolean;
+  /** Returns false when an existing, at-least-as-good rank was kept. */
+  insert(key: K, rank: PathKey): boolean;
   /** Returns how many distinct keys were actually prepended. */
-  batchPrepend(pairs: readonly KeyedValue<K>[]): number;
+  batchPrepend(items: readonly Ranked<K>[]): number;
   pull(): PullResult<K>;
 }
 
+/** Snapshots show each item's d̂ value; bounds keep their full rank. */
 export interface BlockSnapshot {
   readonly capacity: number;
-  readonly upperBound: number;
+  readonly upperBound: PathKey;
   readonly size: number;
   /** D0 — batch-prepended blocks, holding the smallest values. */
   readonly prepended: readonly (readonly KeyedValue<number>[])[];
@@ -36,6 +41,6 @@ export interface BlockSnapshot {
 }
 
 export interface BoundedBlockSnapshot {
-  readonly bound: number;
+  readonly bound: PathKey;
   readonly items: readonly KeyedValue<number>[];
 }

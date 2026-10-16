@@ -1,5 +1,5 @@
 import type { Frame, TraceStep } from "../core/trace/types";
-import { formatNumber } from "../core/util/format";
+import { formatKey } from "../core/graph/pathKey";
 import { palette } from "../styles/palette";
 
 export interface CallStackRow {
@@ -33,8 +33,8 @@ export function buildCallStackRows(
     if (!frame) return;
     const args =
       frame.algorithm === "BMSSP"
-        ? `l=${frame.args.level}, B=${formatNumber(frame.args.bound)}, |S|=${frame.args.sources.length}`
-        : `B=${formatNumber(frame.args.bound)}, |S|=${frame.args.sources.length}`;
+        ? `l=${frame.args.level}, B=${formatKey(frame.args.bound)}, |S|=${frame.args.sources.length}`
+        : `B=${formatKey(frame.args.bound)}, |S|=${frame.args.sources.length}`;
 
     rows.push({
       frameId: frame.id,
@@ -58,5 +58,5 @@ function describeReturn(frame: Frame): string {
   if (frame.ret.kind === "pivots") {
     return `→ |P|=${frame.ret.pivots.length}, |W|=${frame.ret.witnesses.length}`;
   }
-  return `→ B′=${formatNumber(frame.ret.boundPrime)}, |U|=${frame.ret.complete.length}`;
+  return `→ B′=${formatKey(frame.ret.boundPrime)}, |U|=${frame.ret.complete.length}`;
 }

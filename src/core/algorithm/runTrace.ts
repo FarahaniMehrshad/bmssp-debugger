@@ -1,4 +1,5 @@
 import { buildAdjacency } from "../graph/adjacency";
+import { INFINITE_KEY } from "../graph/pathKey";
 import { dijkstra } from "../graph/dijkstra";
 import type { AdjacencyIndex, GraphTopology } from "../graph/types";
 import { isMajorLine } from "../listings/majorLines";
@@ -43,7 +44,7 @@ export function solve(topology: GraphTopology, options: RunOptions = {}): number
     tracer: new NullTracer(),
     structures: options.structures ?? defaultStructureFactory,
   };
-  bmssp(ctx, topLevelFor(topology.order, params.t), Infinity, new Set([topology.source]));
+  bmssp(ctx, topLevelFor(topology.order, params.t), INFINITE_KEY, new Set([topology.source]));
   return labels.distances;
 }
 
@@ -73,7 +74,7 @@ export function runTrace(topology: GraphTopology, options: RunOptions = {}): Tra
   const topLevel = topLevelFor(topology.order, params.t);
   let finished = true;
   try {
-    bmssp(ctx, topLevel, Infinity, new Set([topology.source]));
+    bmssp(ctx, topLevel, INFINITE_KEY, new Set([topology.source]));
   } catch (error) {
     if (!(error instanceof TraceLimitExceeded)) throw error;
     finished = false;

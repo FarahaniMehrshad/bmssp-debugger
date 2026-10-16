@@ -1,3 +1,4 @@
+import type { PathKey } from "../graph/pathKey";
 import type { AdjacencyIndex, Edge, GraphTopology, VertexId } from "../graph/types";
 import { BinaryHeap } from "../structures/BinaryHeap";
 import { BlockQueue } from "../structures/BlockQueue";
@@ -25,7 +26,7 @@ export type TracedHeap = PriorityQueue<VertexId> & Snapshotable<HeapSnapshot>;
  * and BMSSP itself needs no edit.
  */
 export interface StructureFactory {
-  createQueue(capacity: number, upperBound: number): TracedQueue;
+  createQueue(capacity: number, upperBound: PathKey): TracedQueue;
   createHeap(): TracedHeap;
 }
 

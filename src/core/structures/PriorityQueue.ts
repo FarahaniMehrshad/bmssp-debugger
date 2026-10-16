@@ -1,4 +1,5 @@
-import type { KeyedValue } from "./Snapshotable";
+import type { PathKey } from "../graph/pathKey";
+import type { Ranked } from "./Snapshotable";
 
 /**
  * The heap contract used by BaseCase (Algorithm 2). Any implementation with
@@ -8,12 +9,13 @@ import type { KeyedValue } from "./Snapshotable";
 export interface PriorityQueue<K> {
   readonly size: number;
   has(key: K): boolean;
-  insert(key: K, value: number): void;
-  decreaseKey(key: K, value: number): void;
+  insert(key: K, rank: PathKey): void;
+  decreaseKey(key: K, rank: PathKey): void;
   /** Precondition: `size > 0`. */
-  extractMin(): KeyedValue<K>;
+  extractMin(): Ranked<K>;
 }
 
+/** Heap entries as the inspector shows them: the d̂ part of each rank. */
 export interface HeapEntrySnapshot {
   readonly key: number;
   readonly value: number;
