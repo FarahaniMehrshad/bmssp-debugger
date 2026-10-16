@@ -7,6 +7,8 @@ export interface BenchmarkActions {
   readonly start: () => void;
   readonly cancel: () => void;
   readonly clear: () => void;
+  /** Loads a benchmark JSON file's contents; throws with a reason if it is not one. */
+  readonly importResults: (name: string, text: string) => void;
 }
 
 export const BenchmarkStateContext = createContext<BenchmarkState | null>(null);

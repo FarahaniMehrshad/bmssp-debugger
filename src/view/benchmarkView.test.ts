@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { summarize, type RatioPoint } from "../core/bench/aggregate";
-import { pointsToCsv, sweepToJson } from "../core/bench/export";
+import { parseSweepJson, pointsToCsv, sweepToJson } from "../core/bench/export";
 import { DEFAULT_SWEEP_CONFIG, runSweep, type SweepPoint } from "../core/bench/sweep";
 import { OP_KINDS } from "../core/metrics/OpCounts";
 import {
@@ -115,5 +115,21 @@ describe("export", () => {
     expect((parsed.points as unknown[]).length).toBe(points.length);
     expect(parsed.trends).toHaveProperty("ops.status");
     expect(parsed.trends).toHaveProperty("time.status");
+  });
+});
+
+describe("import", () => {
+  it("round-trips an exported run", () => {
+    const imported = parseSweepJson(sweepToJson(DEFAULT_SWEEP_CONFIG, points));
+    expect(imported.points).toEqual(points);
+    expect(imported.config.sizes).toEqual(DEFAULT_SWEEP_CONFIG.sizes);
+  });
+
+  it("explains what is wrong with a bad file", () => {
+    expect(() => parseSweepJson("{nope")).toThrow("not a JSON file");
+    expect(() => parseSweepJson(JSON.stringify({ format: "other" }))).toThrow("unknown format");
+    const good = JSON.parse(sweepToJson(DEFAULT_SWEEP_CONFIG, points)) as { points: Record<string, unknown>[] };
+    good.points[2] = { ...good.points[2], series: "quicksort" };
+    expect(() => parseSweepJson(JSON.stringify(good))).toThrow("point 3: unknown series");
   });
 });

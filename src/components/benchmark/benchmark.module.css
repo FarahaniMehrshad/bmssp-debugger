@@ -69,6 +69,23 @@
   flex: 1;
 }
 
+.fileInput {
+  display: none;
+}
+
+.error {
+  margin: 0;
+  font-size: 11px;
+  color: #ff9aa6;
+}
+
+.hint code {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  color: #cfdcf5;
+}
+
+.card > button:disabled,
 .actions > button:disabled {
   opacity: 0.45;
   cursor: default;

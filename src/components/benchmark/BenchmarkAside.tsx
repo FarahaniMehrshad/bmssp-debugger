@@ -1,4 +1,4 @@
-import { useId } from "react";
+import { useId, useRef, useState } from "react";
 import { pointsToCsv, sweepToJson } from "../../core/bench/export";
 import { useWorkspace } from "../../hooks/useAppState";
 import { useBenchmarkActions, useBenchmarkState } from "../../hooks/useBenchmark";
@@ -21,6 +21,19 @@ export function BenchmarkAside() {
   const { form, status, points, runConfig } = state;
   const running = status === "running";
   const ids = { min: useId(), max: useId(), steps: useId(), overlay: useId() };
+  const fileRef = useRef<HTMLInputElement | null>(null);
+  const [importError, setImportError] = useState<string | null>(null);
+
+  const onFile = async (file: File | undefined) => {
+    if (!file) return;
+    try {
+      actions.importResults(file.name, await file.text());
+      setImportError(null);
+    } catch (error) {
+      setImportError(error instanceof Error ? error.message : String(error));
+    }
+    if (fileRef.current) fileRef.current.value = "";
+  };
 
   const preview = toSweepConfig(form, generation, algorithm);
   const estimate = estimateRun(preview);
@@ -138,8 +151,32 @@ export function BenchmarkAside() {
       </Panel>
 
       <Panel className={styles.card}>
-        <h2 className={styles.cardTitle}>Export</h2>
-        <p className={styles.hint}>Raw points (one row per series and graph) or the full run with summaries and fits.</p>
+        <h2 className={styles.cardTitle}>Results file</h2>
+        <p className={styles.hint}>
+          Import a run from the native engine (<code>bmssp-bench sweep</code>) or an earlier export. Export raw points
+          as CSV, or the full run as JSON.
+        </p>
+        <input
+          ref={fileRef}
+          type="file"
+          accept=".json,application/json"
+          className={styles.fileInput}
+          aria-label="Benchmark results file"
+          onChange={(e) => void onFile(e.target.files?.[0])}
+        />
+        <button
+          type="button"
+          className={[ui.action, ui.actionSecondary].join(" ")}
+          disabled={running}
+          onClick={() => fileRef.current?.click()}
+        >
+          Import JSON…
+        </button>
+        {importError && (
+          <p className={styles.error} role="alert">
+            Couldn’t import: {importError}
+          </p>
+        )}
         <div className={styles.actions}>
           <button
             type="button"

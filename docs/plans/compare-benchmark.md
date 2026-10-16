@@ -72,7 +72,11 @@ Comparisons are counted inside the structures, so both algorithms pay for them i
    The sweep now does a global JIT warmup before the first size.
 7. **Native engine (C++)** — for n ≥ 10M: port generator, Dijkstra, BMSSP and the op model;
    prove parity with the TS engine on small n; emit the same JSON; import it in the
-   Benchmark screen. Above a size threshold: 1 seed × 1 repeat.
+   Benchmark screen. Above a size threshold: 1 seed × 1 repeat. ✅ `native/` (CMake, C++20,
+   WinLibs GCC 16.2, static .exe). Parity: identical graphs, distances and every op count vs
+   the TS engine on 48 small instances and at 20k–262k with paper k/t;
+   `native/test/parity.test.ts` runs in `npm test` when the binary exists. Benchmark screen
+   imports its JSON. 8–30× faster than the JS engine, ~0.7 GB peak at 4M (JS: ~5.7 GB).
 
 ## Expectations
 
@@ -168,3 +172,21 @@ paired medians. All 99 BMSSP runs correct. 407 s total.
   Fit slope −0.136 per ln n, r² = 0.975.
 - **Wall clock: projected crossover ≈ 1.46M vertices** — an extrapolation just past the
   measured range (slope −0.217, r² = 0.86, noisier).
+
+### Native engine, single runs at large n (m = 3n, seed 1, 1 timed run each)
+
+| n | Dijkstra ops | BMSSP ops | ops ratio | Dijkstra time | BMSSP time | time ratio |
+|---|---|---|---|---|---|---|
+| 1 048 576 | 43.4M | 40.6M | 0.94 | 1.0 s | 1.4 s | 1.43 |
+| 4 194 304 | 190M | 181M | 0.95 | 5.7 s | 7.5 s | 1.32 |
+| 8 388 608 | 397M | 328M | **0.82** | 13.2 s | 16.1 s | 1.22 |
+| 16 777 216 | 828M | 653M | **0.79** | 34.7 / 60.4 s | 66.6 / 67.5 s | 1.92 / 1.12 |
+| 33 554 432 | 1.72B | 1.48B | **0.86** | 126.9 s | 155.4 s | 1.22 |
+
+- **Operations:** BMSSP does 14–21% less work than binary-heap Dijkstra from 8M up. All runs
+  verified correct (identical distances).
+- **Wall clock:** BMSSP stays slower natively (1.1–1.4× at most sizes). The 0.80× "win" the JS
+  engine showed at 4M was garbage collection slowing Dijkstra, not the algorithm.
+- **Timing noise at this scale is large:** the two 16M runs (same graph, identical op counts)
+  differ by 1.7× for Dijkstra — the first overlapped other heavy jobs. Single-run times at
+  10M+ need repeats before any conclusion; op counts are exact.

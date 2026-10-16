@@ -93,7 +93,7 @@ export function BenchmarkResults() {
 }
 
 function RunStatus() {
-  const { status, progress, error, startedAt, elapsedMs } = useBenchmarkState();
+  const { status, progress, error, startedAt, elapsedMs, source } = useBenchmarkState();
   const [now, setNow] = useState(() => performance.now());
   useEffect(() => {
     if (status !== "running") return;
@@ -102,6 +102,19 @@ function RunStatus() {
   }, [status]);
 
   if (status === "idle") return null;
+  if (source.kind === "imported") {
+    return (
+      <div className={styles.status} role="status">
+        <div className={styles.statusLine}>
+          <span>
+            Imported <strong>{source.name}</strong>
+            {source.engine === "native-cpp" ? " · native C++ engine" : ""}
+          </span>
+          <span className={styles.statusMeta}>{progress.total} graphs</span>
+        </div>
+      </div>
+    );
+  }
   const elapsed = status === "running" && startedAt !== null ? now - startedAt : (elapsedMs ?? 0);
   const fraction = progress.total === 0 ? 0 : progress.completed / progress.total;
   const label =

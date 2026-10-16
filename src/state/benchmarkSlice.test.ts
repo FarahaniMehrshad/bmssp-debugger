@@ -108,3 +108,26 @@ describe("form → sweep config", () => {
     expect(estimateRun({ ...sweep, fixedParams: { k: 2, t: 2 } }).runs).toBe(2 * 3 * 3 * 4);
   });
 });
+
+describe("importing results", () => {
+  it("shows a file's points as a finished run and remembers where they came from", () => {
+    const points = [point(64), { ...point(64), seed: 2 }, point(128)];
+    const state = benchmarkReducer(initialBenchmarkState, {
+      type: "results/imported",
+      name: "native.json",
+      config: { ...config, engine: "native-cpp" },
+      points,
+    });
+    expect(state.status).toBe("done");
+    expect(state.points).toBe(points);
+    expect(state.progress).toEqual({ completed: 3, total: 3, current: null });
+    expect(state.source).toEqual({ kind: "imported", name: "native.json", engine: "native-cpp" });
+  });
+
+  it("never replaces a run in progress, and a new run is live again", () => {
+    const mid = running();
+    expect(benchmarkReducer(mid, { type: "results/imported", name: "x", config, points: [point(64)] })).toBe(mid);
+    const imported = benchmarkReducer(initialBenchmarkState, { type: "results/imported", name: "x", config, points: [point(64)] });
+    expect(benchmarkReducer(imported, { type: "run/started", config, at: 0 }).source).toEqual({ kind: "live" });
+  });
+});

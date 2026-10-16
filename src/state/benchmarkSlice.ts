@@ -30,6 +30,11 @@ export const DEFAULT_BENCHMARK_FORM: BenchmarkForm = {
 
 export type BenchmarkStatus = "idle" | "running" | "done" | "cancelled" | "error";
 
+/** Where the shown points came from: this browser, or a results file. */
+export type BenchmarkSource =
+  | { readonly kind: "live" }
+  | { readonly kind: "imported"; readonly name: string; readonly engine: string | null };
+
 export interface BenchmarkState {
   readonly form: BenchmarkForm;
   readonly status: BenchmarkStatus;
@@ -44,6 +49,7 @@ export interface BenchmarkState {
   readonly error: string | null;
   readonly startedAt: number | null;
   readonly elapsedMs: number | null;
+  readonly source: BenchmarkSource;
 }
 
 export const initialBenchmarkState: BenchmarkState = {
@@ -55,13 +61,20 @@ export const initialBenchmarkState: BenchmarkState = {
   error: null,
   startedAt: null,
   elapsedMs: null,
+  source: { kind: "live" },
 };
 
 export type BenchmarkAction =
   | { readonly type: "form/patch"; readonly patch: Partial<BenchmarkForm> }
   | { readonly type: "run/started"; readonly config: SweepConfig; readonly at: number }
   | { readonly type: "run/event"; readonly event: BenchResponse; readonly at: number }
-  | { readonly type: "results/clear" };
+  | { readonly type: "results/clear" }
+  | {
+      readonly type: "results/imported";
+      readonly name: string;
+      readonly config: SweepConfig & { readonly engine?: string };
+      readonly points: readonly SweepPoint[];
+    };
 
 export function benchmarkReducer(state: BenchmarkState, action: BenchmarkAction): BenchmarkState {
   switch (action.type) {
@@ -77,12 +90,28 @@ export function benchmarkReducer(state: BenchmarkState, action: BenchmarkAction)
         error: null,
         startedAt: action.at,
         elapsedMs: null,
+        source: { kind: "live" },
       };
     case "run/event":
       if (state.status !== "running") return state;
       return applyEvent(state, action.event, action.at);
     case "results/clear":
       return state.status === "running" ? state : { ...initialBenchmarkState, form: state.form };
+    case "results/imported": {
+      if (state.status === "running") return state;
+      const instances = new Set(action.points.map((p) => `${p.n}|${p.seed}`)).size;
+      return {
+        ...state,
+        status: "done",
+        runConfig: action.config,
+        points: action.points,
+        progress: { completed: instances, total: instances, current: null },
+        error: null,
+        startedAt: null,
+        elapsedMs: null,
+        source: { kind: "imported", name: action.name, engine: action.config.engine ?? null },
+      };
+    }
     default:
       return state;
   }

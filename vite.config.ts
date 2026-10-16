@@ -12,6 +12,7 @@ export default defineConfig({
     // The core is pure TypeScript and the component tests render to a string,
     // so no DOM implementation is needed.
     environment: "node",
-    include: ["src/**/*.test.ts", "src/**/*.test.tsx"],
+    // native/test checks the C++ engine against the TS one (skipped if unbuilt).
+    include: ["src/**/*.test.ts", "src/**/*.test.tsx", "native/test/**/*.test.ts"],
   },
 });

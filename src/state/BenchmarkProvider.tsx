@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useReducer, useRef, type ReactNode } from "react";
 import { useWorkspace } from "../hooks/useAppState";
+import { parseSweepJson } from "../core/bench/export";
 import { startBench, type BenchRun } from "../workers/benchClient";
 import { BenchmarkActionsContext, BenchmarkStateContext, type BenchmarkActions } from "./benchmarkContext";
 import { benchmarkReducer, initialBenchmarkState, toSweepConfig, type BenchmarkState } from "./benchmarkSlice";
@@ -38,6 +39,10 @@ export function BenchmarkProvider({
       },
       cancel: () => runRef.current?.cancel(),
       clear: () => dispatch({ type: "results/clear" }),
+      importResults: (name, text) => {
+        const { config, points } = parseSweepJson(text);
+        dispatch({ type: "results/imported", name, config, points });
+      },
     }),
     [],
   );
