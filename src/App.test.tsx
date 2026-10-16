@@ -175,7 +175,8 @@ describe("<AppShell /> on the benchmark screen", () => {
     );
     const text = visibleText(markup);
     expect(text).toContain("Finished");
-    expect(text).toContain("BMSSP ÷ Dijkstra — operations");
+    expect(text).toContain("Work: BMSSP ÷ Dijkstra");
+    expect(text).toContain("Below 1 means BMSSP does less work.");
     expect(text).toContain("Where the work goes");
     expect(text).toContain("Dijkstra (binary heap)");
     // One table row per size, each marked correct (the header's own ✓ excluded).

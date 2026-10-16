@@ -15,9 +15,11 @@ import {
 import { Panel } from "../ui/Panel";
 import ui from "../ui/ui.module.css";
 import styles from "./benchmark.module.css";
-import { UPlotChart, type ChartMarker } from "./UPlotChart";
+import { UPlotChart, type ChartMarker, type ParityZones } from "./UPlotChart";
 
 const ratioFormat = (v: number) => `${v.toFixed(2)}×`;
+
+const RATIO_ZONES: ParityZones = { below: "BMSSP better", above: "Dijkstra better" };
 
 function markerFor(trend: Trend): ChartMarker | null {
   if (trend.crossoverN === null) return null;
@@ -57,29 +59,43 @@ export function BenchmarkResults() {
 
           <div className={styles.charts}>
             <Panel className={styles.chartCard}>
-              <UPlotChart title="Total operations (median per size)" data={results.opsChart} yFormat={compact} logY />
-            </Panel>
-            <Panel className={styles.chartCard}>
-              <UPlotChart title="Wall-clock time (median per size)" data={results.timeChart} yFormat={formatMs} logY />
-            </Panel>
-            <Panel className={styles.chartCard}>
               <UPlotChart
-                title="BMSSP ÷ Dijkstra — operations"
+                title="Work: BMSSP ÷ Dijkstra"
+                subtitle="BMSSP’s operation count as a fraction of Dijkstra’s on the same graphs. Below 1 means BMSSP does less work."
                 data={results.opsRatio}
                 yFormat={ratioFormat}
                 logY={false}
-                parity
+                zones={RATIO_ZONES}
                 marker={markerFor(results.opsRatio.trend)}
               />
             </Panel>
             <Panel className={styles.chartCard}>
               <UPlotChart
-                title="BMSSP ÷ Dijkstra — wall-clock time"
+                title="Time: BMSSP ÷ Dijkstra"
+                subtitle="BMSSP’s running time as a fraction of Dijkstra’s on the same graphs. Below 1 means BMSSP is faster."
                 data={results.timeRatio}
                 yFormat={ratioFormat}
                 logY={false}
-                parity
+                zones={RATIO_ZONES}
                 marker={markerFor(results.timeRatio.trend)}
+              />
+            </Panel>
+            <Panel className={styles.chartCard}>
+              <UPlotChart
+                title="Total operations"
+                subtitle="Median operation count per graph size, both axes logarithmic. Lower is less work."
+                data={results.opsChart}
+                yFormat={compact}
+                logY
+              />
+            </Panel>
+            <Panel className={styles.chartCard}>
+              <UPlotChart
+                title="Wall-clock time"
+                subtitle="Median running time per graph size, both axes logarithmic. Lower is faster."
+                data={results.timeChart}
+                yFormat={formatMs}
+                logY
               />
             </Panel>
           </div>

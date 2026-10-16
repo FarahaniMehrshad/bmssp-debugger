@@ -12,14 +12,22 @@ export interface ChartMarker {
   readonly projected: boolean;
 }
 
+/** Labels for the two sides of the parity line on a ratio chart. */
+export interface ParityZones {
+  readonly below: string;
+  readonly above: string;
+}
+
 interface UPlotChartProps {
   readonly data: ChartData;
   readonly title: string;
+  /** One plain sentence saying what is plotted and which direction is good. */
+  readonly subtitle?: string;
   readonly yFormat: (value: number) => string;
   /** Log y for magnitudes spanning decades; linear for ratios near 1. */
   readonly logY: boolean;
-  /** Draw a hairline at y = 1 (parity). */
-  readonly parity?: boolean;
+  /** Draw the y = 1 line and label which side means what. */
+  readonly zones?: ParityZones | null;
   readonly marker?: ChartMarker | null;
   readonly height?: number;
 }
@@ -27,22 +35,41 @@ interface UPlotChartProps {
 const FONT = '10px "JetBrains Mono", ui-monospace, monospace';
 const LABEL_FONT = '11px "IBM Plex Sans", system-ui, sans-serif';
 const TEXT = "#c9d5ec";
+const MUTED = "#9aabca";
 const SURFACE = "#0f1a2e";
+const HALO = "rgba(15, 26, 46, 0.85)";
+/** The "better" side of a ratio chart: a faint wash of the app's success teal. */
+const BETTER_WASH = "rgba(63, 208, 201, 0.07)";
 const END_LABEL_ROOM = 104;
+const PLAIN_ROOM = 18;
+/** Past this many sizes, label every other one so tick labels don't collide. */
+const MAX_LABELLED_SIZES = 8;
 
 /**
  * A thin React shell over uPlot. The plot is rebuilt only when the series
  * shape changes; new points stream in through `setData`, and overlays (parity
- * line, crossover marker, direct end labels) are drawn in a `draw` hook from
+ * zones, crossover marker, direct end labels) are drawn in a `draw` hook from
  * the latest props.
  */
-export function UPlotChart({ data, title, yFormat, logY, parity = false, marker = null, height = 230 }: UPlotChartProps) {
+export function UPlotChart({
+  data,
+  title,
+  subtitle,
+  yFormat,
+  logY,
+  zones = null,
+  marker = null,
+  height = 230,
+}: UPlotChartProps) {
   const hostRef = useRef<HTMLDivElement | null>(null);
   const plotRef = useRef<uPlot | null>(null);
-  const latest = useRef({ data, marker, parity, yFormat });
-  latest.current = { data, marker, parity, yFormat };
+  const latest = useRef({ data, marker, zones, yFormat });
+  latest.current = { data, marker, zones, yFormat };
 
-  const shape = `${logY}|${data.series.map((s) => `${s.id}:${s.fitted ? 1 : 0}`).join(",")}`;
+  // Direct end labels only earn their space when two or more measured lines
+  // need telling apart; with one, the title and legend already name it.
+  const endLabels = data.series.filter((s) => !s.fitted).length >= 2;
+  const shape = `${logY}|${endLabels}|${data.series.map((s) => `${s.id}:${s.fitted ? 1 : 0}`).join(",")}`;
 
   useEffect(() => {
     const host = hostRef.current;
@@ -50,8 +77,7 @@ export function UPlotChart({ data, title, yFormat, logY, parity = false, marker 
     const options: uPlot.Options = {
       width: Math.max(200, host.clientWidth),
       height,
-      // Room on the right for the direct end labels.
-      padding: [12, END_LABEL_ROOM, 0, 0],
+      padding: [12, endLabels ? END_LABEL_ROOM : PLAIN_ROOM, 0, 0],
       scales: {
         x: { distr: 3, log: 10 },
         y: logY
@@ -64,7 +90,11 @@ export function UPlotChart({ data, title, yFormat, logY, parity = false, marker 
           font: FONT,
           grid: { stroke: palette.chartGrid, width: 1 },
           ticks: { stroke: palette.chartGrid, width: 1 },
-          // uPlot passes null for minor log ticks it leaves unlabelled.
+          // Ticks and gridlines sit at the sizes that were measured, not at
+          // round powers of ten nobody ran.
+          splits: () => measuredSizes(latest.current.data),
+          // Log axes hide most labels by default; keep every measured size.
+          filter: (_u, splits) => splits,
           values: (_u, splits) => splits.map((v) => (v == null ? "" : compact(v))),
         },
         {
@@ -77,7 +107,8 @@ export function UPlotChart({ data, title, yFormat, logY, parity = false, marker 
         },
       ],
       series: [
-        { label: "n", value: (_u, v) => (v == null ? "—" : compact(v)) },
+        // The x series stays out of the legend; hovering shows the size on the axis crosshair.
+        { label: "size", value: (_u, v) => (v == null ? "" : `n = ${compact(v)}`) },
         ...latest.current.data.series.map<uPlot.Series>((s) => ({
           label: s.label,
           stroke: s.color,
@@ -85,12 +116,17 @@ export function UPlotChart({ data, title, yFormat, logY, parity = false, marker 
           dash: s.fitted ? [6, 5] : undefined,
           spanGaps: true,
           points: s.fitted ? { show: false } : { show: true, size: 8, fill: s.color, stroke: SURFACE, width: 2 },
-          value: (_u, v) => (v == null ? "—" : latest.current.yFormat(v)),
+          // Blank until hovered, instead of a row of dashes.
+          value: (_u, v) => (v == null ? "" : latest.current.yFormat(v)),
         })),
       ],
-      legend: { show: true, live: true },
+      legend: {
+        show: true,
+        live: true,
+        markers: { dash: (u, i) => (u.series[i]?.dash ? "dashed" : "solid") },
+      },
       cursor: { drag: { x: false, y: false }, points: { size: 10 } },
-      hooks: { draw: [(u) => drawOverlays(u, latest.current)] },
+      hooks: { draw: [(u) => drawOverlays(u, latest.current, endLabels)] },
     };
     const plot = new uPlot(options, toAligned(latest.current.data), host);
     plotRef.current = plot;
@@ -102,15 +138,18 @@ export function UPlotChart({ data, title, yFormat, logY, parity = false, marker 
       plot.destroy();
       plotRef.current = null;
     };
-  }, [shape, logY, height]);
+  }, [shape, logY, height, endLabels]);
 
   useEffect(() => {
     plotRef.current?.setData(toAligned(data));
-  }, [data, marker, parity]);
+  }, [data, marker, zones]);
 
   return (
     <figure className={styles.chart}>
-      <figcaption className={styles.chartTitle}>{title}</figcaption>
+      <figcaption>
+        <span className={styles.chartTitle}>{title}</span>
+        {subtitle && <span className={styles.chartSubtitle}>{subtitle}</span>}
+      </figcaption>
       <div ref={hostRef} className={styles.chartHost} />
     </figure>
   );
@@ -120,13 +159,19 @@ function toAligned(data: ChartData): uPlot.AlignedData {
   return [data.xs.slice(), ...data.series.map((s) => s.values.slice())] as uPlot.AlignedData;
 }
 
+/** Sizes with at least one measured value; thinned to every other one when crowded. */
+function measuredSizes(data: ChartData): number[] {
+  const sizes = data.xs.filter((_, i) => data.series.some((s) => !s.fitted && s.values[i] != null));
+  return sizes.length > MAX_LABELLED_SIZES ? sizes.filter((_, i) => i % 2 === 0) : sizes;
+}
+
 interface OverlayProps {
   readonly data: ChartData;
   readonly marker: ChartMarker | null;
-  readonly parity: boolean;
+  readonly zones: ParityZones | null;
 }
 
-function drawOverlays(u: uPlot, { data, marker, parity }: OverlayProps): void {
+function drawOverlays(u: uPlot, { data, marker, zones }: OverlayProps, endLabels: boolean): void {
   const { ctx } = u;
   const { left, top, width, height } = u.bbox;
   const ratio = devicePixelRatio || 1;
@@ -135,45 +180,83 @@ function drawOverlays(u: uPlot, { data, marker, parity }: OverlayProps): void {
   ctx.rect(left, top, width, height);
   ctx.clip();
 
-  if (parity) {
-    const y = u.valToPos(1, "y", true);
-    ctx.strokeStyle = palette.chartReference;
-    ctx.lineWidth = ratio;
-    ctx.beginPath();
-    ctx.moveTo(left, y);
-    ctx.lineTo(left + width, y);
-    ctx.stroke();
-    ctx.fillStyle = palette.chartAxis;
-    ctx.font = scaled(FONT, ratio);
-    ctx.textAlign = "left";
-    ctx.textBaseline = "bottom";
-    ctx.fillText("parity 1×", left + 6 * ratio, y - 3 * ratio);
-  }
-
-  if (marker) {
-    const x = u.valToPos(marker.n, "x", true);
-    if (x >= left && x <= left + width) {
-      ctx.strokeStyle = TEXT;
-      ctx.globalAlpha = 0.75;
-      ctx.lineWidth = ratio;
-      ctx.setLineDash(marker.projected ? [5 * ratio, 4 * ratio] : []);
-      ctx.beginPath();
-      ctx.moveTo(x, top);
-      ctx.lineTo(x, top + height);
-      ctx.stroke();
-      ctx.setLineDash([]);
-      ctx.globalAlpha = 1;
-      ctx.fillStyle = TEXT;
-      ctx.font = scaled(LABEL_FONT, ratio);
-      const flip = x > left + width * 0.7;
-      ctx.textAlign = flip ? "right" : "left";
-      ctx.textBaseline = "top";
-      ctx.fillText(marker.label, x + (flip ? -6 : 6) * ratio, top + 6 * ratio);
-    }
-  }
+  if (zones) drawZones(u, zones, ratio);
+  if (marker) drawMarker(u, marker, ratio);
 
   ctx.restore();
-  drawEndLabels(u, data, ratio);
+  if (endLabels) drawEndLabels(u, data, ratio);
+}
+
+/**
+ * The parity line, a faint wash over the "better" side (below 1), and a label
+ * on each side, so the chart says which direction wins without a legend.
+ */
+function drawZones(u: uPlot, zones: ParityZones, ratio: number): void {
+  const { ctx } = u;
+  const { left, top, width, height } = u.bbox;
+  const y = u.valToPos(1, "y", true);
+
+  ctx.fillStyle = BETTER_WASH;
+  ctx.fillRect(left, y, width, top + height - y);
+
+  ctx.strokeStyle = palette.chartReference;
+  ctx.lineWidth = ratio;
+  ctx.beginPath();
+  ctx.moveTo(left, y);
+  ctx.lineTo(left + width, y);
+  ctx.stroke();
+
+  ctx.font = scaled(LABEL_FONT, ratio);
+  ctx.textAlign = "left";
+  const x = left + 8 * ratio;
+  haloText(ctx, `↑ ${zones.above}`, x, y - 5 * ratio, "bottom", MUTED, ratio);
+  haloText(ctx, `↓ ${zones.below}`, x, y + 5 * ratio, "top", TEXT, ratio);
+}
+
+function drawMarker(u: uPlot, marker: ChartMarker, ratio: number): void {
+  const { ctx } = u;
+  const { left, top, width, height } = u.bbox;
+  const x = u.valToPos(marker.n, "x", true);
+  if (x < left || x > left + width) return;
+
+  ctx.strokeStyle = TEXT;
+  ctx.globalAlpha = 0.75;
+  ctx.lineWidth = ratio;
+  ctx.setLineDash(marker.projected ? [5 * ratio, 4 * ratio] : []);
+  ctx.beginPath();
+  ctx.moveTo(x, top);
+  ctx.lineTo(x, top + height);
+  ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.globalAlpha = 1;
+
+  // Put the label on whichever side of the line it fits, so it is never clipped.
+  ctx.font = scaled(LABEL_FONT, ratio);
+  const gap = 6 * ratio;
+  const fitsRight = x + gap + ctx.measureText(marker.label).width <= left + width;
+  ctx.textAlign = fitsRight ? "left" : "right";
+  haloText(ctx, marker.label, x + (fitsRight ? gap : -gap), top + 6 * ratio, "top", TEXT, ratio);
+}
+
+/** Text on a surface-coloured pad, so it stays legible over lines and gridlines. */
+function haloText(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  x: number,
+  y: number,
+  baseline: "top" | "bottom",
+  color: string,
+  ratio: number,
+): void {
+  const w = ctx.measureText(text).width;
+  const h = 13 * ratio;
+  const x0 = ctx.textAlign === "right" ? x - w : x;
+  const y0 = baseline === "top" ? y : y - h;
+  ctx.fillStyle = HALO;
+  ctx.fillRect(x0 - 3 * ratio, y0 - ratio, w + 6 * ratio, h + 2 * ratio);
+  ctx.fillStyle = color;
+  ctx.textBaseline = baseline;
+  ctx.fillText(text, x, y);
 }
 
 /**
