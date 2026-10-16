@@ -6,6 +6,14 @@ const WORD_CHARACTER = /[A-Za-z0-9′₀_[\]̂]/;
 const isWordCharacter = (c: string | undefined): boolean => !!c && WORD_CHARACTER.test(c);
 
 /**
+ * Brackets are word characters so that `d̂[u]` reads as one identifier, but an
+ * opening bracket before a symbol (or a closing one after it) delimits it, as
+ * in the interval `[B_i, B)`.
+ */
+const bindsBefore = (c: string | undefined): boolean => c !== "[" && isWordCharacter(c);
+const bindsAfter = (c: string | undefined): boolean => c !== "]" && isWordCharacter(c);
+
+/**
  * Splits a pseudocode line into plain text runs and vocabulary symbols.
  * Single-letter Latin symbols only match on a word boundary, so the `l` in
  * "while" is not mistaken for the level variable.
@@ -39,7 +47,7 @@ function matchSymbol(text: string, position: number): string | null {
     if (/[A-Za-z]/.test(candidate)) {
       const before = text[position - 1];
       const after = text[position + candidate.length];
-      if (isWordCharacter(before) || isWordCharacter(after)) continue;
+      if (bindsBefore(before) || bindsAfter(after)) continue;
     }
     return candidate;
   }
