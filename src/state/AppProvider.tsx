@@ -1,39 +1,17 @@
-import {
-  createContext,
-  useDeferredValue,
-  useMemo,
-  useReducer,
-  type Dispatch,
-  type ReactNode,
-} from "react";
+import { useDeferredValue, useMemo, useReducer, type ReactNode } from "react";
 import { runDijkstraTrace, runTrace } from "../core/algorithm/runTrace";
 import { BenchmarkProvider } from "./BenchmarkProvider";
 import type { BenchmarkState } from "./benchmarkSlice";
-import type { Trace } from "../core/trace/types";
 import {
-  createInitialWorkspace,
-  workspaceReducer,
-  type WorkspaceAction,
-  type WorkspaceState,
-} from "./workspaceSlice";
-import {
-  initialSessionState,
-  sessionReducer,
-  type SessionAction,
-  type SessionState,
-} from "./sessionSlice";
-
-/**
- * State and dispatch are separate contexts on purpose: components that only
- * dispatch (buttons, tool pickers) never re-render when the trace changes.
- */
-export const WorkspaceContext = createContext<WorkspaceState | null>(null);
-export const WorkspaceDispatchContext = createContext<Dispatch<WorkspaceAction> | null>(null);
-export const SessionContext = createContext<SessionState | null>(null);
-export const SessionDispatchContext = createContext<Dispatch<SessionAction> | null>(null);
-export const TraceContext = createContext<Trace | null>(null);
-/** The binary-heap Dijkstra baseline on the same instance, for the Compare screen. */
-export const DijkstraTraceContext = createContext<Trace | null>(null);
+  DijkstraTraceContext,
+  SessionContext,
+  SessionDispatchContext,
+  TraceContext,
+  WorkspaceContext,
+  WorkspaceDispatchContext,
+} from "./appContext";
+import { initialSessionState, sessionReducer, type SessionState } from "./sessionSlice";
+import { createInitialWorkspace, workspaceReducer, type WorkspaceState } from "./workspaceSlice";
 
 export interface AppProviderProps {
   readonly children: ReactNode;

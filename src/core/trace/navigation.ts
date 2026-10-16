@@ -30,7 +30,7 @@ export function stepInto(steps: readonly TraceStep[], index: number): number {
   const depth = steps[index]?.stack.length;
   if (depth === undefined) return index;
   let next = index + 1;
-  while (next < steps.length && (steps[next] as TraceStep).stack.length <= depth) next++;
+  while (next < steps.length && steps[next].stack.length <= depth) next++;
   return clampIndex(steps, next);
 }
 
@@ -39,7 +39,7 @@ export function stepOut(steps: readonly TraceStep[], index: number): number {
   const depth = steps[index]?.stack.length;
   if (depth === undefined) return index;
   let next = index + 1;
-  while (next < steps.length && (steps[next] as TraceStep).stack.length >= depth) next++;
+  while (next < steps.length && steps[next].stack.length >= depth) next++;
   return clampIndex(steps, next);
 }
 
@@ -52,7 +52,7 @@ export function stepOver(
   const depth = steps[index]?.stack.length;
   if (depth === undefined) return index;
   let next = index + 1;
-  while (next < steps.length && (steps[next] as TraceStep).stack.length > depth) next++;
+  while (next < steps.length && steps[next].stack.length > depth) next++;
   if (granularity === "operation") {
     while (next > 0 && next < steps.length - 1 && !steps[next]?.major) next++;
   }

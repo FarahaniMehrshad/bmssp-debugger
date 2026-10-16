@@ -1,7 +1,9 @@
 import type { CodeToken } from "./types";
 import { VOCABULARY } from "./vocab";
 
-const WORD_CHARACTER = /[A-Za-z0-9′₀_[\]̂]/;
+// The combining circumflex of d̂ (U+0302) sits outside the class: inside one it
+// would read as if it attached to the preceding character.
+const WORD_CHARACTER = /^(?:[A-Za-z0-9′₀_[\]]|̂)$/;
 
 const isWordCharacter = (c: string | undefined): boolean => !!c && WORD_CHARACTER.test(c);
 

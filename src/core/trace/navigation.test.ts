@@ -2,11 +2,10 @@ import { describe, expect, it } from "vitest";
 import { runTrace } from "../algorithm/runTrace";
 import { TRACE_NOTE_GRAPH } from "../testing/fixtures";
 import { advance, stepAt, stepInto, stepOut, stepOver } from "./navigation";
-import type { TraceStep } from "./types";
 
 const trace = runTrace(TRACE_NOTE_GRAPH, { params: { k: 2, t: 1 } });
 const steps = trace.steps;
-const depthAt = (index: number) => (steps[index] as TraceStep).stack.length;
+const depthAt = (index: number) => steps[index].stack.length;
 
 describe("advance", () => {
   it("moves one line at a time at line granularity", () => {

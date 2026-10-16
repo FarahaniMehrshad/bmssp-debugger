@@ -5,3 +5,6 @@ dist
 
 # native engine build output
 native/build
+
+# tsc -b incremental state
+*.tsbuildinfo

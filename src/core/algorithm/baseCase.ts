@@ -26,7 +26,7 @@ export function baseCase(
   const { labels, tracer, params, structures, ops } = ctx;
   const { k } = params;
   const d = labels.distances;
-  const start = [...sources][0] as VertexId;
+  const start = [...sources][0];
 
   const frame = tracer.open(
     "BaseCase",

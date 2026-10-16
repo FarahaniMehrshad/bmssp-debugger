@@ -69,12 +69,12 @@ export class BinaryHeap implements PriorityQueue<number>, Snapshotable<HeapSnaps
 
   private less(i: number, j: number): boolean {
     this.ops.compare++;
-    return compareKeys((this.entries[i] as Entry).rank, (this.entries[j] as Entry).rank) < 0;
+    return compareKeys(this.entries[i].rank, this.entries[j].rank) < 0;
   }
 
   private swap(i: number, j: number): void {
-    const a = this.entries[i] as Entry;
-    const b = this.entries[j] as Entry;
+    const a = this.entries[i];
+    const b = this.entries[j];
     this.entries[i] = b;
     this.entries[j] = a;
     this.indexOf.set(b.key, i);

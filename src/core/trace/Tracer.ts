@@ -102,7 +102,7 @@ export class RecordingTracer implements Tracer {
   }
 
   open(algorithm: AlgorithmName, args: FrameArgs, locals: Locals): Frame {
-    const parent = this.stack.length > 0 ? (this.stack[this.stack.length - 1] as number) : null;
+    const parent = this.stack.length > 0 ? this.stack[this.stack.length - 1] : null;
     const frame: Frame = {
       id: this.frameList.length,
       algorithm,
@@ -117,7 +117,7 @@ export class RecordingTracer implements Tracer {
       end: -1,
     };
     this.frameList.push(frame);
-    if (parent !== null) (this.frameList[parent] as Frame).children.push(frame.id);
+    if (parent !== null) this.frameList[parent].children.push(frame.id);
     this.stack.push(frame.id);
     return frame;
   }
@@ -143,7 +143,7 @@ export class RecordingTracer implements Tracer {
     }
     const frameId = this.stack[this.stack.length - 1];
     if (frameId === undefined) return;
-    const frame = this.frameList[frameId] as Frame;
+    const frame = this.frameList[frameId];
     const queueOwner = this.nearest((s) => s.queue !== undefined);
     const heapOwner = this.nearest((s) => s.heap !== undefined);
     const { labels } = this.options;
@@ -173,7 +173,7 @@ export class RecordingTracer implements Tracer {
   unwind(): void {
     while (this.stack.length > 0) {
       const id = this.stack.pop() as number;
-      const frame = this.frameList[id] as Frame;
+      const frame = this.frameList[id];
       frame.status = "truncated";
       frame.end = this.stepList.length - 1;
     }
@@ -191,7 +191,7 @@ export class RecordingTracer implements Tracer {
   /** Nearest enclosing frame owning the requested structure. */
   private nearest(predicate: (s: FrameStructures) => boolean): number | null {
     for (let i = this.stack.length - 1; i >= 0; i--) {
-      const id = this.stack[i] as number;
+      const id = this.stack[i];
       const entry = this.structures.get(id);
       if (entry && predicate(entry)) return id;
     }

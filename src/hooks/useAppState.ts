@@ -6,7 +6,7 @@ import {
   TraceContext,
   WorkspaceContext,
   WorkspaceDispatchContext,
-} from "../state/AppProvider";
+} from "../state/appContext";
 import type { SessionAction, SessionState } from "../state/sessionSlice";
 import type { WorkspaceAction, WorkspaceState } from "../state/workspaceSlice";
 import type { Trace } from "../core/trace/types";

@@ -59,6 +59,6 @@ function decorate(
     text: token.text,
     symbol: token.symbol,
     title: hasValue ? `${token.symbol} = ${value}` : token.symbol,
-    chip: active && hasValue ? (value as string) : null,
+    chip: active && hasValue ? (value) : null,
   };
 }

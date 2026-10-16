@@ -43,7 +43,7 @@ export function buildVariableRows(step: TraceStep | null): VariableRow[] {
   for (const name of DISPLAY_ORDER) {
     if (!(name in step.locals)) continue;
     seen.add(name);
-    rows.push({ name, value: formatLocal(step.locals[name] as FrozenLocalValue, name) });
+    rows.push({ name, value: formatLocal(step.locals[name], name) });
   }
   for (const [name, value] of Object.entries(step.locals)) {
     if (seen.has(name)) continue;
@@ -95,7 +95,7 @@ export function resolveSymbol(
   }
 
   if (!(symbol in locals)) return null;
-  const value = locals[symbol] as FrozenLocalValue;
+  const value = locals[symbol];
   if (Array.isArray(value)) {
     if (value.length > 8) return `${value.length} elems`;
     return `{${value.map((x) => (typeof x === "number" ? vertexLabel(x) : String(x))).join(",")}}`;
