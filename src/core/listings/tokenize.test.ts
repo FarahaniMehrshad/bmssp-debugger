@@ -20,6 +20,19 @@ describe("tokenize", () => {
     expect(symbols("function BMSSP(l, B, S)")).toEqual(["l", "B", "S"]);
   });
 
+  it("matches symbols delimited by interval brackets", () => {
+    expect(symbols("[B_i, B)")).toEqual(["B_i", "B"]);
+    expect(symbols("[B′_i, B_i)")).toEqual(["B′_i", "B_i"]);
+    expect(symbols("(x, B]")).toEqual(["x", "B"]);
+    expect(symbols("if d̂[u] + w_uv ∈ [B_i, B) then")).toEqual(["d̂[u]", "w_uv", "B_i", "B"]);
+    expect(symbols("d̂[x] ∈ [B′_i, B_i)})")).toEqual(["d̂[x]", "B′_i", "B_i"]);
+  });
+
+  it("still treats brackets as part of an indexed name", () => {
+    expect(symbols("B[i]")).toEqual(["i"]);
+    expect(symbols("x[i] ]B")).toEqual(["i"]);
+  });
+
   it("finds the subscripted set names", () => {
     expect(symbols("W_i ← W_i ∪ {v}")).toEqual(["W_i", "W_i", "v"]);
     expect(symbols("U₀ ← S")).toEqual(["U₀", "S"]);
