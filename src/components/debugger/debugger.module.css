@@ -4,6 +4,9 @@
   flex-direction: column;
   gap: 12px;
   min-height: 0;
+  /* Long listing lines (values chips, path-key bounds) scroll inside the
+     listing instead of widening the aside and squeezing the graph. */
+  min-width: 0;
 }
 
 .codePanel {
