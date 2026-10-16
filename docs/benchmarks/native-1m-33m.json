@@ -1,0 +1,644 @@
+{
+ "format": "bmssp-tracer/benchmark@1",
+ "config": {
+  "engine": "native-cpp",
+  "compiler": "GCC 16.2.0",
+  "sizes": [
+   1048576,
+   2097152,
+   4194304,
+   8388608,
+   16777216,
+   33554432
+  ],
+  "density": 3,
+  "seeds": 2,
+  "jitWarmup": 0,
+  "warmup": 0,
+  "repeats": 3,
+  "weightMin": 1,
+  "weightMax": 24,
+  "sparsity": 0.45,
+  "fixedParams": null,
+  "bigThreshold": 1000000000,
+  "bigSizeSettings": {
+   "seeds": 1,
+   "warmup": 0,
+   "repeats": 1
+  }
+ },
+ "points": [
+  {
+   "series": "dijkstra",
+   "n": 1048576,
+   "m": 3145728,
+   "seed": 1,
+   "params": null,
+   "ops": {
+    "relax": 3145728,
+    "improve": 1248461,
+    "compare": 36693780,
+    "insert": 1048576,
+    "extract": 1048576,
+    "decreaseKey": 199886,
+    "scan": 0
+   },
+   "totalOps": 43385007,
+   "timeMs": 1207.087,
+   "samplesMs": [
+    909.6446,
+    1207.087,
+    1402.6149
+   ],
+   "correct": true
+  },
+  {
+   "series": "bmssp",
+   "n": 1048576,
+   "m": 3145728,
+   "seed": 1,
+   "params": {
+    "k": 2,
+    "t": 7
+   },
+   "ops": {
+    "relax": 6554066,
+    "improve": 2710396,
+    "compare": 18995436,
+    "insert": 1319824,
+    "extract": 1063586,
+    "decreaseKey": 0,
+    "scan": 9978540
+   },
+   "totalOps": 40621848,
+   "timeMs": 2168.6627,
+   "samplesMs": [
+    1322.7912,
+    3118.7697,
+    2168.6627
+   ],
+   "correct": true
+  },
+  {
+   "series": "dijkstra",
+   "n": 1048576,
+   "m": 3145728,
+   "seed": 2,
+   "params": null,
+   "ops": {
+    "relax": 3145728,
+    "improve": 1248030,
+    "compare": 36700684,
+    "insert": 1048576,
+    "extract": 1048576,
+    "decreaseKey": 199455,
+    "scan": 0
+   },
+   "totalOps": 43391049,
+   "timeMs": 1019.6525,
+   "samplesMs": [
+    1848.843,
+    1019.6525,
+    1003.0912
+   ],
+   "correct": true
+  },
+  {
+   "series": "bmssp",
+   "n": 1048576,
+   "m": 3145728,
+   "seed": 2,
+   "params": {
+    "k": 2,
+    "t": 7
+   },
+   "ops": {
+    "relax": 6561273,
+    "improve": 2712229,
+    "compare": 19077384,
+    "insert": 1321511,
+    "extract": 1064775,
+    "decreaseKey": 0,
+    "scan": 10038145
+   },
+   "totalOps": 40775317,
+   "timeMs": 1451.0091,
+   "samplesMs": [
+    1595.0419,
+    1451.0091,
+    1406.3827
+   ],
+   "correct": true
+  },
+  {
+   "series": "dijkstra",
+   "n": 2097152,
+   "m": 6291456,
+   "seed": 1,
+   "params": null,
+   "ops": {
+    "relax": 6291456,
+    "improve": 2497012,
+    "compare": 77569736,
+    "insert": 2097152,
+    "extract": 2097152,
+    "decreaseKey": 399861,
+    "scan": 0
+   },
+   "totalOps": 90952369,
+   "timeMs": 2543.6,
+   "samplesMs": [
+    2543.6,
+    2410.0318,
+    2543.8211
+   ],
+   "correct": true
+  },
+  {
+   "series": "bmssp",
+   "n": 2097152,
+   "m": 6291456,
+   "seed": 1,
+   "params": {
+    "k": 2,
+    "t": 7
+   },
+   "ops": {
+    "relax": 12822044,
+    "improve": 5224028,
+    "compare": 39319287,
+    "insert": 2576711,
+    "extract": 2109264,
+    "decreaseKey": 0,
+    "scan": 19303311
+   },
+   "totalOps": 81354645,
+   "timeMs": 2929.0815,
+   "samplesMs": [
+    2907.3999,
+    3046.9571,
+    2929.0815
+   ],
+   "correct": true
+  },
+  {
+   "series": "dijkstra",
+   "n": 2097152,
+   "m": 6291456,
+   "seed": 2,
+   "params": null,
+   "ops": {
+    "relax": 6291456,
+    "improve": 2495832,
+    "compare": 77574148,
+    "insert": 2097152,
+    "extract": 2097152,
+    "decreaseKey": 398681,
+    "scan": 0
+   },
+   "totalOps": 90954421,
+   "timeMs": 2476.7559,
+   "samplesMs": [
+    2476.7559,
+    2427.5077,
+    2483.8568
+   ],
+   "correct": true
+  },
+  {
+   "series": "bmssp",
+   "n": 2097152,
+   "m": 6291456,
+   "seed": 2,
+   "params": {
+    "k": 2,
+    "t": 7
+   },
+   "ops": {
+    "relax": 12825163,
+    "improve": 5223082,
+    "compare": 39246631,
+    "insert": 2575659,
+    "extract": 2109656,
+    "decreaseKey": 0,
+    "scan": 19229265
+   },
+   "totalOps": 81209456,
+   "timeMs": 3056.2083,
+   "samplesMs": [
+    2995.2788,
+    3109.4347,
+    3056.2083
+   ],
+   "correct": true
+  },
+  {
+   "series": "dijkstra",
+   "n": 4194304,
+   "m": 12582912,
+   "seed": 1,
+   "params": null,
+   "ops": {
+    "relax": 12582912,
+    "improve": 4991130,
+    "compare": 163553895,
+    "insert": 4194304,
+    "extract": 4194304,
+    "decreaseKey": 796827,
+    "scan": 0
+   },
+   "totalOps": 190313372,
+   "timeMs": 5880.0982,
+   "samplesMs": [
+    5880.0982,
+    5944.5898,
+    5719.755
+   ],
+   "correct": true
+  },
+  {
+   "series": "bmssp",
+   "n": 4194304,
+   "m": 12582912,
+   "seed": 1,
+   "params": {
+    "k": 2,
+    "t": 7
+   },
+   "ops": {
+    "relax": 37987888,
+    "improve": 14457813,
+    "compare": 81863680,
+    "insert": 5091259,
+    "extract": 4205786,
+    "decreaseKey": 0,
+    "scan": 37827523
+   },
+   "totalOps": 181433949,
+   "timeMs": 7631.9216,
+   "samplesMs": [
+    7662.8331,
+    7631.9216,
+    7298.1321
+   ],
+   "correct": true
+  },
+  {
+   "series": "dijkstra",
+   "n": 4194304,
+   "m": 12582912,
+   "seed": 2,
+   "params": null,
+   "ops": {
+    "relax": 12582912,
+    "improve": 4991012,
+    "compare": 163536274,
+    "insert": 4194304,
+    "extract": 4194304,
+    "decreaseKey": 796709,
+    "scan": 0
+   },
+   "totalOps": 190295515,
+   "timeMs": 5639.7419,
+   "samplesMs": [
+    5597.4895,
+    5639.7419,
+    7404.8304
+   ],
+   "correct": true
+  },
+  {
+   "series": "bmssp",
+   "n": 4194304,
+   "m": 12582912,
+   "seed": 2,
+   "params": {
+    "k": 2,
+    "t": 7
+   },
+   "ops": {
+    "relax": 37984216,
+    "improve": 14453142,
+    "compare": 82548792,
+    "insert": 5089756,
+    "extract": 4205642,
+    "decreaseKey": 0,
+    "scan": 37892477
+   },
+   "totalOps": 182174025,
+   "timeMs": 9697.6361,
+   "samplesMs": [
+    7481.2491,
+    9697.6361,
+    15090.4281
+   ],
+   "correct": true
+  },
+  {
+   "series": "dijkstra",
+   "n": 8388608,
+   "m": 25165824,
+   "seed": 1,
+   "params": null,
+   "ops": {
+    "relax": 25165824,
+    "improve": 9985062,
+    "compare": 343868264,
+    "insert": 8388608,
+    "extract": 8388608,
+    "decreaseKey": 1596455,
+    "scan": 0
+   },
+   "totalOps": 397392821,
+   "timeMs": 15276.7208,
+   "samplesMs": [
+    18158.6641,
+    15276.7208,
+    13551.571
+   ],
+   "correct": true
+  },
+  {
+   "series": "bmssp",
+   "n": 8388608,
+   "m": 25165824,
+   "seed": 1,
+   "params": {
+    "k": 2,
+    "t": 8
+   },
+   "ops": {
+    "relax": 51298890,
+    "improve": 20906902,
+    "compare": 159628110,
+    "insert": 10301423,
+    "extract": 8435837,
+    "decreaseKey": 0,
+    "scan": 77044931
+   },
+   "totalOps": 327616093,
+   "timeMs": 14420.5635,
+   "samplesMs": [
+    28773.8466,
+    13894.8575,
+    14420.5635
+   ],
+   "correct": true
+  },
+  {
+   "series": "dijkstra",
+   "n": 8388608,
+   "m": 25165824,
+   "seed": 2,
+   "params": null,
+   "ops": {
+    "relax": 25165824,
+    "improve": 9985184,
+    "compare": 343891998,
+    "insert": 8388608,
+    "extract": 8388608,
+    "decreaseKey": 1596577,
+    "scan": 0
+   },
+   "totalOps": 397416799,
+   "timeMs": 13623.6481,
+   "samplesMs": [
+    13623.6481,
+    13677.7416,
+    12510.7654
+   ],
+   "correct": true
+  },
+  {
+   "series": "bmssp",
+   "n": 8388608,
+   "m": 25165824,
+   "seed": 2,
+   "params": {
+    "k": 2,
+    "t": 8
+   },
+   "ops": {
+    "relax": 51301818,
+    "improve": 20913793,
+    "compare": 157164453,
+    "insert": 10303651,
+    "extract": 8436201,
+    "decreaseKey": 0,
+    "scan": 76811707
+   },
+   "totalOps": 324931623,
+   "timeMs": 13450.8888,
+   "samplesMs": [
+    14378.2216,
+    13450.8888,
+    13385.5487
+   ],
+   "correct": true
+  },
+  {
+   "series": "dijkstra",
+   "n": 16777216,
+   "m": 50331648,
+   "seed": 1,
+   "params": null,
+   "ops": {
+    "relax": 50331648,
+    "improve": 19971719,
+    "compare": 721321201,
+    "insert": 16777216,
+    "extract": 16777216,
+    "decreaseKey": 3194504,
+    "scan": 0
+   },
+   "totalOps": 828373504,
+   "timeMs": 17985.1875,
+   "samplesMs": [
+    17985.1875,
+    17881.0783,
+    18209.7429
+   ],
+   "correct": true
+  },
+  {
+   "series": "bmssp",
+   "n": 16777216,
+   "m": 50331648,
+   "seed": 1,
+   "params": {
+    "k": 2,
+    "t": 8
+   },
+   "ops": {
+    "relax": 101583986,
+    "improve": 41036833,
+    "compare": 323020838,
+    "insert": 20364915,
+    "extract": 16819395,
+    "decreaseKey": 0,
+    "scan": 150106532
+   },
+   "totalOps": 652932499,
+   "timeMs": 16181.2363,
+   "samplesMs": [
+    15821.4401,
+    16181.2363,
+    18398.9136
+   ],
+   "correct": true
+  },
+  {
+   "series": "dijkstra",
+   "n": 16777216,
+   "m": 50331648,
+   "seed": 2,
+   "params": null,
+   "ops": {
+    "relax": 50331648,
+    "improve": 19973338,
+    "compare": 721322334,
+    "insert": 16777216,
+    "extract": 16777216,
+    "decreaseKey": 3196123,
+    "scan": 0
+   },
+   "totalOps": 828377875,
+   "timeMs": 28865.1043,
+   "samplesMs": [
+    25507.1248,
+    28865.1043,
+    31481.9862
+   ],
+   "correct": true
+  },
+  {
+   "series": "bmssp",
+   "n": 16777216,
+   "m": 50331648,
+   "seed": 2,
+   "params": {
+    "k": 2,
+    "t": 8
+   },
+   "ops": {
+    "relax": 101599298,
+    "improve": 41057630,
+    "compare": 326156321,
+    "insert": 20364723,
+    "extract": 16820198,
+    "decreaseKey": 0,
+    "scan": 150822146
+   },
+   "totalOps": 656820316,
+   "timeMs": 31536.8771,
+   "samplesMs": [
+    27834.6547,
+    32925.481,
+    31536.8771
+   ],
+   "correct": true
+  },
+  {
+   "series": "dijkstra",
+   "n": 33554432,
+   "m": 100663296,
+   "seed": 1,
+   "params": null,
+   "ops": {
+    "relax": 100663296,
+    "improve": 39940823,
+    "compare": 1509838250,
+    "insert": 33554432,
+    "extract": 33554432,
+    "decreaseKey": 6386392,
+    "scan": 0
+   },
+   "totalOps": 1723937625,
+   "timeMs": 55542.8692,
+   "samplesMs": [
+    62634.6966,
+    55542.8692,
+    41969.5441
+   ],
+   "correct": true
+  },
+  {
+   "series": "bmssp",
+   "n": 33554432,
+   "m": 100663296,
+   "seed": 1,
+   "params": {
+    "k": 2,
+    "t": 8
+   },
+   "ops": {
+    "relax": 302906222,
+    "improve": 114906898,
+    "compare": 686390247,
+    "insert": 40493949,
+    "extract": 33594819,
+    "decreaseKey": 0,
+    "scan": 299057956
+   },
+   "totalOps": 1477350091,
+   "timeMs": 43597.2858,
+   "samplesMs": [
+    77826.0144,
+    43597.2858,
+    42858.4243
+   ],
+   "correct": true
+  },
+  {
+   "series": "dijkstra",
+   "n": 33554432,
+   "m": 100663296,
+   "seed": 2,
+   "params": null,
+   "ops": {
+    "relax": 100663296,
+    "improve": 39939798,
+    "compare": 1509842785,
+    "insert": 33554432,
+    "extract": 33554432,
+    "decreaseKey": 6385367,
+    "scan": 0
+   },
+   "totalOps": 1723940110,
+   "timeMs": 42585.9361,
+   "samplesMs": [
+    44616.9275,
+    42585.9361,
+    40331.2016
+   ],
+   "correct": true
+  },
+  {
+   "series": "bmssp",
+   "n": 33554432,
+   "m": 100663296,
+   "seed": 2,
+   "params": {
+    "k": 2,
+    "t": 8
+   },
+   "ops": {
+    "relax": 302908046,
+    "improve": 114905011,
+    "compare": 682511638,
+    "insert": 40498549,
+    "extract": 33595461,
+    "decreaseKey": 0,
+    "scan": 298146269
+   },
+   "totalOps": 1472564974,
+   "timeMs": 41608.5705,
+   "samplesMs": [
+    42297.8538,
+    41608.5705,
+    40460.3247
+   ],
+   "correct": true
+  }
+ ]
+}

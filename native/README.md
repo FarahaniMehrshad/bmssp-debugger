@@ -46,14 +46,21 @@ app runs the same aggregation, ratio and crossover fit as for in-browser runs.
 
 ## Memory and time
 
-Measured at m = 3n on a 16-core, 32 GB machine (single run per algorithm):
+Measured at m = 3n on a 16-core, 32 GB machine — medians of 2 graphs × 3 interleaved runs
+on an otherwise idle machine (`docs/benchmarks/native-1m-33m.json`):
 
-| n | Dijkstra | BMSSP | peak memory |
+| n | Dijkstra | BMSSP | BMSSP ÷ Dijkstra |
 |---|---|---|---|
-| 1M | 1.0 s | 1.4 s | — |
-| 4M | 5.7 s | 7.5 s | 0.7 GB |
-| 8M | 13.2 s | 16.1 s | — |
-| 16M | 34.7 s | 66.6 s | — |
+| 1M | 1.1 s | 1.8 s | 1.61 |
+| 2M | 2.5 s | 3.0 s | 1.19 |
+| 4M | 5.8 s | 8.7 s | 1.51 |
+| 8M | 14.5 s | 13.9 s | 0.97 |
+| 16M | 23.4 s | 23.9 s | 1.00 |
+| 33.5M | 49.1 s | 42.6 s | 0.88 |
+
+Peak memory is ≈ 0.7 GB at 4M vertices (the JS engine needs ≈ 5.7 GB). The engine is
+single-threaded on purpose: running graphs in parallel would make timings contend for memory
+bandwidth and cache. Concurrent heavy jobs on the machine slow both algorithms 2–4×.
 
 ## Parity mode
 

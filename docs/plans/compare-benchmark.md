@@ -190,3 +190,25 @@ paired medians. All 99 BMSSP runs correct. 407 s total.
 - **Timing noise at this scale is large:** the two 16M runs (same graph, identical op counts)
   differ by 1.7× for Dijkstra — the first overlapped other heavy jobs. Single-run times at
   10M+ need repeats before any conclusion; op counts are exact.
+
+### Native sweep with repeats (2 graphs × 3 interleaved timed runs per size, quiet machine)
+
+`docs/benchmarks/native-1m-33m.json` — import it on the Benchmark screen. All runs correct.
+
+| n | Dijkstra (median) | BMSSP (median) | ops ratio | time ratio (per graph) |
+|---|---|---|---|---|
+| 1 048 576 | 1.1 s | 1.8 s | 0.938 | 1.61 (1.80, 1.42) |
+| 2 097 152 | 2.5 s | 3.0 s | 0.894 | 1.19 (1.15, 1.23) |
+| 4 194 304 | 5.8 s | 8.7 s | 0.955 | 1.51 (1.30, 1.72) |
+| 8 388 608 | 14.5 s | 13.9 s | 0.821 | 0.97 (0.94, 0.99) |
+| 16 777 216 | 23.4 s | 23.9 s | 0.791 | 1.00 (0.90, 1.09) |
+| 33 554 432 | 49.1 s | 42.6 s | 0.856 | 0.88 (0.78, 0.98) |
+
+- **Wall clock: measured crossover ≈ 7.9M vertices** (fit slope −0.165 per ln n, r² = 0.74).
+  BMSSP is at parity or ahead from 8M up, ≈ 12% faster at 33.5M.
+- **Operations:** below Dijkstra at every size here (always-below); the browser sweep measured
+  the op crossover at ≈ 703k.
+- The earlier single runs at 16M (BMSSP 66 s) were slowed ~2–4× by overlapping jobs; on a
+  quiet machine both algorithms run about twice as fast and the ratio is near 1. Interleaving
+  the two algorithms within each repeat keeps the *ratio* usable even when absolute times
+  drift (16M graph 2 ran ~1.7× slower than graph 1 for both).

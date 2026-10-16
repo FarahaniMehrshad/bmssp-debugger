@@ -1,0 +1,12 @@
+[1/12] n=1048576 seed=1 ... generating[1/12] n=1048576 seed=1  dijkstra 43385007 ops 1207 ms  bmssp 40621848 ops 2169 ms
+[2/12] n=1048576 seed=2 ... generating[2/12] n=1048576 seed=2  dijkstra 43391049 ops 1020 ms  bmssp 40775317 ops 1451 ms
+[3/12] n=2097152 seed=1 ... generating[3/12] n=2097152 seed=1  dijkstra 90952369 ops 2544 ms  bmssp 81354645 ops 2929 ms
+[4/12] n=2097152 seed=2 ... generating[4/12] n=2097152 seed=2  dijkstra 90954421 ops 2477 ms  bmssp 81209456 ops 3056 ms
+[5/12] n=4194304 seed=1 ... generating[5/12] n=4194304 seed=1  dijkstra 190313372 ops 5880 ms  bmssp 181433949 ops 7632 ms
+[6/12] n=4194304 seed=2 ... generating[6/12] n=4194304 seed=2  dijkstra 190295515 ops 5640 ms  bmssp 182174025 ops 9698 ms
+[7/12] n=8388608 seed=1 ... generating[7/12] n=8388608 seed=1  dijkstra 397392821 ops 15277 ms  bmssp 327616093 ops 14421 ms
+[8/12] n=8388608 seed=2 ... generating[8/12] n=8388608 seed=2  dijkstra 397416799 ops 13624 ms  bmssp 324931623 ops 13451 ms
+[9/12] n=16777216 seed=1 ... generating[1/4] n=16777216 seed=1  dijkstra 828373504 ops 17985 ms  bmssp 652932499 ops 16181 ms
+[2/4] n=16777216 seed=2  dijkstra 828377875 ops 28865 ms  bmssp 656820316 ops 31537 ms
+[3/4] n=33554432 seed=1  dijkstra 1723937625 ops 55543 ms  bmssp 1477350091 ops 43597 ms
+[4/4] n=33554432 seed=2  dijkstra 1723940110 ops 42586 ms  bmssp 1472564974 ops 41609 ms
