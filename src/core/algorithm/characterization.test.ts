@@ -19,6 +19,10 @@ import { runTrace } from "./runTrace";
  * ⟨length, hops, vertex⟩: with plain numeric bounds a Pull whose separator
  * tied the pulled values silently dropped vertices (see the BlockQueue and
  * runTrace regression tests).
+ *
+ * Re-captured again when BlockQueue became the Lemma 3.3 structure: Pull no
+ * longer sorts what it returns, so S_i is iterated in a different order. Every
+ * frame's arguments and results are unchanged as sets; only digests moved.
  */
 function digest(input: string): string {
   let hash = 5381;
@@ -45,7 +49,7 @@ describe("trace characterization", () => {
       steps: trace.steps.length,
       frames: trace.frames.length,
       digest: traceDigest(trace.steps),
-    }).toEqual({ steps: 1117, frames: 36, digest: "fed24395" });
+    }).toEqual({ steps: 1117, frames: 36, digest: "1dbc8655" });
   });
 
   it("matches the golden trace for a deep, sparse instance (k=1, t=1)", () => {
@@ -57,7 +61,7 @@ describe("trace characterization", () => {
       steps: trace.steps.length,
       frames: trace.frames.length,
       digest: traceDigest(trace.steps),
-    }).toEqual({ steps: 1551, frames: 76, digest: "774dba11" });
+    }).toEqual({ steps: 1551, frames: 76, digest: "44b33751" });
   });
 
   it("generates the same topology for a given seed", () => {

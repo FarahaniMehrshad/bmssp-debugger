@@ -1,9 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { compareKeys, pathKey } from "../graph/pathKey";
+import { compareKeys, pathKey, type PathKey } from "../graph/pathKey";
+import { createOpCounts } from "../metrics/OpCounts";
 import { dists, keys, lengthBound, rank, ranked } from "../testing/ranks";
+import { mulberry32 } from "../util/random";
 import { BlockQueue } from "./BlockQueue";
+import type { Ranked } from "./Snapshotable";
 
 const B100 = lengthBound(100);
+
+/** Pull order is unspecified (Lemma 3.3 never sorts), so compare pulls as sorted lists. */
+const sorted = (values: number[]) => [...values].sort((a, b) => a - b);
 
 describe("BlockQueue", () => {
   it("starts empty", () => {
@@ -34,17 +40,19 @@ describe("BlockQueue", () => {
     const queue = new BlockQueue(4, B100);
     [7, 3].forEach((value, key) => queue.insert(key, rank(value, key)));
     const pulled = queue.pull();
-    expect(dists(pulled.items)).toEqual([3, 7]);
+    expect(sorted(dists(pulled.items))).toEqual([3, 7]);
     expect(pulled.separator).toEqual(B100);
     expect(queue.isEmpty()).toBe(true);
   });
 
-  it("breaks ties by vertex id among the candidates it examines", () => {
-    const queue = new BlockQueue(3, B100);
+  it("breaks equal lengths by vertex id when choosing what to pull", () => {
+    const queue = new BlockQueue(2, B100);
     queue.insert(9, rank(5, 9));
     queue.insert(2, rank(5, 2));
     queue.insert(6, rank(5, 6));
-    expect(keys(queue.pull().items)).toEqual([2, 6, 9]);
+    const pulled = queue.pull();
+    expect(sorted(keys(pulled.items))).toEqual([2, 6]);
+    expect(pulled.separator).toEqual(rank(5, 9));
   });
 
   it("keeps the separator strictly above every pulled key when lengths tie", () => {
@@ -57,7 +65,7 @@ describe("BlockQueue", () => {
     queue.batchPrepend([ranked(3, 22)]);
     queue.batchPrepend([ranked(1, 22)]);
     const pulled = queue.pull();
-    expect(keys(pulled.items)).toEqual([1, 3]);
+    expect(sorted(keys(pulled.items))).toEqual([1, 3]);
     for (const item of pulled.items) expect(compareKeys(item.rank, pulled.separator)).toBeLessThan(0);
     expect(pulled.separator).toEqual(rank(22, 6));
   });
@@ -117,7 +125,63 @@ describe("BlockQueue", () => {
     inserted.forEach((value, key) => queue.insert(key, rank(value, key)));
     queue.batchPrepend([ranked(20, 1), ranked(21, 2)]);
     const drained: number[] = [];
-    while (!queue.isEmpty()) drained.push(...dists(queue.pull().items));
+    while (!queue.isEmpty()) drained.push(...sorted(dists(queue.pull().items)));
     expect(drained).toEqual([1, 2, ...inserted].sort((a, b) => a - b));
+  });
+
+  it("matches a sorted-array model under random inserts, improvements, prepends and pulls", () => {
+    const rng = mulberry32(2024);
+    for (let round = 0; round < 60; round++) {
+      const capacity = 1 + Math.floor(rng() * 6);
+      const bound = lengthBound(10_000);
+      const queue = new BlockQueue(capacity, bound);
+      const model = new Map<number, PathKey>();
+      let nextKey = 0;
+      const modelMin = () => Math.min(...[...model.values()].map((r) => r.dist), 10_000);
+
+      for (let op = 0; op < 120; op++) {
+        const roll = rng();
+        if (roll < 0.45) {
+          // Insert a new key, or try to improve (or worsen) an existing one.
+          const key = model.size > 0 && rng() < 0.3 ? [...model.keys()][Math.floor(rng() * model.size)] : nextKey++;
+          const r = rank(Math.floor(rng() * 9_000), key);
+          const current = model.get(key);
+          const accepted = current === undefined || compareKeys(r, current) < 0;
+          expect(queue.insert(key, r)).toBe(accepted);
+          if (accepted) model.set(key, r);
+        } else if (roll < 0.7) {
+          // BatchPrepend's precondition: every new rank is below what D holds.
+          const floor = modelMin();
+          const items: Ranked<number>[] = [];
+          const size = 1 + Math.floor(rng() * capacity * 3);
+          for (let i = 0; i < size && floor > 1; i++) items.push(ranked(nextKey++, Math.floor(rng() * (floor - 1))));
+          queue.batchPrepend(items);
+          for (const item of items) {
+            const current = model.get(item.key);
+            if (current === undefined || compareKeys(item.rank, current) < 0) model.set(item.key, item.rank);
+          }
+        } else if (model.size > 0) {
+          const expected = [...model].sort((a, b) => compareKeys(a[1], b[1]));
+          const take = expected.slice(0, capacity);
+          const pulled = queue.pull();
+          expect(sorted(keys(pulled.items))).toEqual(sorted(take.map(([k]) => k)));
+          expect(pulled.separator).toEqual(expected[capacity]?.[1] ?? bound);
+          for (const [k] of take) model.delete(k);
+        }
+        expect(queue.size).toBe(model.size);
+      }
+    }
+  });
+
+  it("charges inserts to a binary search, not a sort of the block", () => {
+    const ops = createOpCounts();
+    const capacity = 512;
+    const queue = new BlockQueue(capacity, lengthBound(Infinity), ops);
+    const n = 20_000;
+    for (let key = 0; key < n; key++) queue.insert(key, rank((key * 7919) % n, key));
+    // Re-sorting a ~M-item block per insert would cost ~M·log M ≈ 4,600
+    // comparisons each; Lemma 3.3 needs O(log(N/M)) plus amortised splits.
+    expect(ops.compare / n).toBeLessThan(40);
+    expect(ops.scan / n).toBeLessThan(10);
   });
 });

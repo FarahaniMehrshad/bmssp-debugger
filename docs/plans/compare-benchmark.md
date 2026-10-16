@@ -97,9 +97,31 @@ At n = 16k, **99% of BMSSP's operations are inside `BlockQueue`**: 9.5M comparis
 `insert` re-sorts its block, O(M log M)) and 8.3M scans (`removeKey` is a linear search over D).
 BMSSP's own work — relaxations plus its scans — is ≈ 0.23M, *below* Dijkstra's 0.47M total.
 
-4. ⏳ **`BlockQueue` is not Lemma 3.3.** The lemma needs: blocks kept unsorted with
-   median-split on overflow (O(M) amortised, no per-insert sort), a balanced search over D1
-   block bounds for `insert` (O(log(N/M))), and an O(1) key → block index for removal. Until
-   this lands, the benchmark measures this queue, not BMSSP. **Prerequisite for phase 5**;
-   the structure tests and golden traces guard it (pull order is fully determined by ranks,
-   so traces should only change where block layout is displayed).
+4. ✅ **`BlockQueue` is now the Lemma 3.3 structure.** Unsorted blocks with median splits
+   (quickselect, `core/structures/select.ts`), binary search over D1 bounds, a key → (block,
+   slot) index for O(1) deletes, recursive median chunking for large batch prepends, and a
+   linear-selection `pull` whose separator comes from the unchosen candidates and the first
+   untouched block of each zone. Pull no longer sorts its output, so S_i iteration order
+   changed: on 90 instances every frame's arguments and results are identical as sets
+   (17 differ only in step count, from relaxation order); golden digests re-captured.
+   Verified against a sorted-array model under random operations.
+
+   | per call (n = 16k) | before | after |
+   |---|---|---|
+   | `insert` | ~752 ops | ~10 ops |
+   | `pull` | ~4,535 ops | ~264 ops |
+
+### Op counts after the Lemma 3.3 queue (m = 3n, paper-scaled k/t, seed 1)
+
+| n | Dijkstra ops | BMSSP ops | ratio | wall clock (D / B) |
+|---|---|---|---|---|
+| 1 000 | 21k | 52k | 2.5× | 7 / 21 ms |
+| 4 000 | 101k | 199k | 2.0× | 16 / 50 ms |
+| 16 000 | 468k | 720k | 1.5× | 41 / 126 ms |
+| 64 000 | 2.13M | 2.94M | 1.4× | 226 / 498 ms |
+| 256 000 | 9.55M | 9.89M | 1.04× | 1.4 / 1.9 s |
+| 1 048 576 | 43.4M | **40.6M** | **0.94×** | 8.5 / 9.5 s |
+
+**First measured crossover in total operations between n = 256k and 1M** for this family;
+wall clock has not crossed yet at 1M (1.12×). Both verified correct at 256k and 1M. These
+are single-seed probes — phase 5's sweep (multiple seeds, medians) is what should be trusted.
