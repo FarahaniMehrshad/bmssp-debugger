@@ -53,16 +53,26 @@ Comparisons are counted inside the structures, so both algorithms pay for them i
    stepping on the shared scrubber), `view/compareView.ts` (counter strip + "vs" badge).
    Debugger and Compare playback are gated to their own screens.
 5. **Bench core + worker** — `core/bench/sweep.ts`, `core/bench/trend.ts`,
-   `src/workers/bench.worker.ts`; streaming points, progress, cancel, distance checks.
+   `src/workers/bench.worker.ts`; streaming points, progress, cancel, distance checks. ✅
+   - `params.ts`: paper k/t per n; geometric size grids.
+   - `sweep.ts`: generator over (n, seed) — graph + adjacency built outside timing; warmup,
+     then timed repeats with series interleaved; op counts from the timed runs (must agree
+     across repeats); every BMSSP result checked against Dijkstra on the same instance.
+   - `aggregate.ts`: medians per (series, n); ratios are *paired* (BMSSP ÷ Dijkstra on the
+     same graph, then median), which cancels instance variance.
+   - `trend.ts`: log-log least squares; crossover is `measured` (interpolated where the data
+     crosses 1), `projected` (fitted line, labelled as extrapolation), `diverging`,
+     `always-below` or `insufficient`.
+   - Worker + `benchClient.ts`: a fresh worker per run; cancel terminates it immediately.
 6. **Benchmark screen** — config form, progress, charts (ops vs n, time vs n, ratio + trend,
    per-category breakdown), CSV/JSON export.
 
 ## Expectations
 
-With paper-scaled parameters k stays around 2–3 even at n = 10⁶, and the current
-`BlockQueue` is a straightforward (not amortised-optimal) realisation of Lemma 3.3. Expect
-BMSSP to trail on total work within feasible n; the ratio chart and its trend are how the
-benchmark answers "when", with the projection labelled as such.
+*Written before measuring:* with paper-scaled parameters k stays around 2–3 even at
+n = 10⁶, so BMSSP was expected to trail on total work within feasible n. That held only
+while `BlockQueue` was not the Lemma 3.3 structure — see the findings below: once it was,
+the measured op-count crossover landed inside the feasible range (≈ 703k vertices).
 
 ## Findings from the phase-2 probe (m = 3n, paper-scaled k/t)
 
@@ -125,3 +135,29 @@ BMSSP's own work — relaxations plus its scans — is ≈ 0.23M, *below* Dijkst
 **First measured crossover in total operations between n = 256k and 1M** for this family;
 wall clock has not crossed yet at 1M (1.12×). Both verified correct at 256k and 1M. These
 are single-seed probes — phase 5's sweep (multiple seeds, medians) is what should be trusted.
+
+### First full sweep (phase 5 core, Node, 2026-10-16)
+
+m = 3n, weights 1–24, paper-scaled k/t, 3 seeds per size, 1 warmup + 3 timed repeats,
+paired medians. All 99 BMSSP runs correct. 407 s total.
+
+| n | ops ratio | time ratio |
+|---|---|---|
+| 1 024 | 2.34 | 7.89* |
+| 2 048 | 2.11 | 3.56 |
+| 4 096 | 2.02 | 3.24 |
+| 8 192 | 1.83 | 2.65 |
+| 16 384 | 1.51 | 2.25 |
+| 32 768 | 1.62 | 2.21 |
+| 65 536 | 1.36 | 1.89 |
+| 131 072 | 1.15 | 1.50 |
+| 262 144 | 1.05 | 1.33 |
+| 524 288 | 1.05 | 1.50 |
+| 1 048 576 | **0.94** | 1.28 |
+
+\* The first size runs while the JIT is still cold; one warmup is not enough there.
+
+- **Operations: measured crossover ≈ 703k vertices** (interpolated between 524k and 1M).
+  Fit slope −0.136 per ln n, r² = 0.975.
+- **Wall clock: projected crossover ≈ 1.46M vertices** — an extrapolation just past the
+  measured range (slope −0.217, r² = 0.86, noisier).
