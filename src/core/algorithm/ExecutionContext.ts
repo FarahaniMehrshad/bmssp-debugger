@@ -1,5 +1,6 @@
 import type { PathKey } from "../graph/pathKey";
 import type { AdjacencyIndex, Edge, GraphTopology, VertexId } from "../graph/types";
+import type { OpCounts } from "../metrics/OpCounts";
 import { BinaryHeap } from "../structures/BinaryHeap";
 import { BlockQueue } from "../structures/BlockQueue";
 import type { BlockSnapshot, BoundedBatchQueue } from "../structures/BoundedBatchQueue";
@@ -30,10 +31,13 @@ export interface StructureFactory {
   createHeap(): TracedHeap;
 }
 
-export const defaultStructureFactory: StructureFactory = {
-  createQueue: (capacity, upperBound) => new BlockQueue(capacity, upperBound),
-  createHeap: () => new BinaryHeap(),
-};
+/** The stock structures, charging their work to `ops`. */
+export function createStructureFactory(ops: OpCounts): StructureFactory {
+  return {
+    createQueue: (capacity, upperBound) => new BlockQueue(capacity, upperBound, ops),
+    createHeap: () => new BinaryHeap(ops),
+  };
+}
 
 /** Everything a procedure needs, passed explicitly rather than closed over. */
 export interface ExecutionContext {
@@ -43,6 +47,8 @@ export interface ExecutionContext {
   readonly labels: LabelStore;
   readonly tracer: Tracer;
   readonly structures: StructureFactory;
+  /** Operation counters; structures from `createStructureFactory` share the same record. */
+  readonly ops: OpCounts;
 }
 
 export function outgoingEdges(ctx: ExecutionContext, u: VertexId): readonly number[] {

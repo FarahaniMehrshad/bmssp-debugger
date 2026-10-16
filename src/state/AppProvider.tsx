@@ -6,7 +6,7 @@ import {
   type Dispatch,
   type ReactNode,
 } from "react";
-import { runTrace } from "../core/algorithm/runTrace";
+import { runDijkstraTrace, runTrace } from "../core/algorithm/runTrace";
 import type { Trace } from "../core/trace/types";
 import {
   createInitialWorkspace,
@@ -30,6 +30,8 @@ export const WorkspaceDispatchContext = createContext<Dispatch<WorkspaceAction> 
 export const SessionContext = createContext<SessionState | null>(null);
 export const SessionDispatchContext = createContext<Dispatch<SessionAction> | null>(null);
 export const TraceContext = createContext<Trace | null>(null);
+/** The binary-heap Dijkstra baseline on the same instance, for the Compare screen. */
+export const DijkstraTraceContext = createContext<Trace | null>(null);
 
 export interface AppProviderProps {
   readonly children: ReactNode;
@@ -59,16 +61,19 @@ export function AppProvider({ children, initialSession, initialWorkspace }: AppP
     () => runTrace(topology, { params: algorithm }),
     [topology, algorithm],
   );
+  const dijkstraTrace = useMemo(() => runDijkstraTrace(topology), [topology]);
 
   return (
     <WorkspaceContext.Provider value={workspace}>
       <WorkspaceDispatchContext.Provider value={dispatchWorkspace}>
         <TraceContext.Provider value={trace}>
-          <SessionContext.Provider value={session}>
-            <SessionDispatchContext.Provider value={dispatchSession}>
-              {children}
-            </SessionDispatchContext.Provider>
-          </SessionContext.Provider>
+          <DijkstraTraceContext.Provider value={dijkstraTrace}>
+            <SessionContext.Provider value={session}>
+              <SessionDispatchContext.Provider value={dispatchSession}>
+                {children}
+              </SessionDispatchContext.Provider>
+            </SessionContext.Provider>
+          </DijkstraTraceContext.Provider>
         </TraceContext.Provider>
       </WorkspaceDispatchContext.Provider>
     </WorkspaceContext.Provider>

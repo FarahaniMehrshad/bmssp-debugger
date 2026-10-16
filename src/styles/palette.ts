@@ -13,6 +13,8 @@ export const palette = {
   active: "#ffc24d",
   probe: "#ffe3a3",
   danger: "#ff7a8a",
+  /** The Dijkstra baseline, wherever it is set against BMSSP. */
+  baseline: "#ff7a8a",
 
   vertexFill: "#141d30",
   vertexStroke: "#33415a",

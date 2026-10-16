@@ -23,7 +23,7 @@ export function baseCase(
   bound: PathKey,
   sources: ReadonlySet<VertexId>,
 ): BoundedResult {
-  const { labels, tracer, params, structures } = ctx;
+  const { labels, tracer, params, structures, ops } = ctx;
   const { k } = params;
   const d = labels.distances;
   const start = [...sources][0] as VertexId;
@@ -31,24 +31,24 @@ export function baseCase(
   const frame = tracer.open(
     "BaseCase",
     { bound, sources: [...sources] },
-    { B: formatKey(bound), S: [...sources], x: start, k },
+    { B: formatKey(bound), S: sources, x: start, k },
   );
   tracer.emit(
     1,
-    { sets: { S: [...sources] }, node: start },
+    { sets: { S: sources }, node: start },
     `BaseCase(B=${formatKey(bound)}, x=${vertexLabel(start)})`,
   );
 
   const settledHere = new Set<VertexId>(sources);
   frame.locals["U₀"] = settledHere;
-  tracer.emit(2, { sets: { U0: [...settledHere] }, node: start });
+  tracer.emit(2, { sets: { U0: settledHere }, node: start });
 
   const heap = structures.createHeap();
   tracer.attachHeap(frame, heap);
   heap.insert(start, labels.keyOf(start));
   tracer.emit(
     3,
-    { sets: { U0: [...settledHere] }, node: start },
+    { sets: { U0: settledHere }, node: start },
     `H = [⟨${vertexLabel(start)}, ${formatNumber(d[start])}⟩]`,
   );
 
@@ -56,7 +56,7 @@ export function baseCase(
     const keepGoing = heap.size > 0 && settledHere.size < k + 1;
     tracer.emit(
       4,
-      { sets: { U0: [...settledHere] } },
+      { sets: { U0: settledHere } },
       `|H|=${heap.size}, |U₀|=${settledHere.size} ${keepGoing ? "→ continue" : "→ exit loop"}`,
     );
     if (!keepGoing) break;
@@ -66,7 +66,7 @@ export function baseCase(
     frame.locals.u = u;
     tracer.emit(
       5,
-      { node: u, sets: { U0: [...settledHere] } },
+      { node: u, sets: { U0: settledHere } },
       `ExtractMin → ⟨${vertexLabel(u)}, ${formatNumber(min.rank.dist)}⟩`,
     );
 
@@ -74,7 +74,7 @@ export function baseCase(
     labels.settle(u);
     tracer.emit(
       6,
-      { node: u, sets: { U0: [...settledHere] } },
+      { node: u, sets: { U0: settledHere } },
       `U₀ now has ${settledHere.size} vertices`,
     );
 
@@ -87,14 +87,15 @@ export function baseCase(
       frame.locals.w_uv = edge.w;
       frame.locals.e = edgeIndex;
 
-      tracer.emit(7, { edge: edgeIndex, sets: { U0: [...settledHere] } });
+      tracer.emit(7, { edge: edgeIndex, sets: { U0: settledHere } });
 
+      ops.relax++;
       const candidateKey = labels.candidateKey(u, v, edge.w);
       const admissible = labels.improves(u, v, edge.w) && keyLess(candidateKey, bound);
       const [shownCandidate, shownBound] = formatKeys(candidateKey, bound);
       tracer.emit(
         8,
-        { edge: edgeIndex, probe: true, sets: { U0: [...settledHere] } },
+        { edge: edgeIndex, probe: true, sets: { U0: settledHere } },
         `${shownCandidate} vs d̂[${vertexLabel(v)}]=${formatNumber(d[v])}, B=${shownBound} → ${admissible ? "relax" : "skip"}`,
       );
       if (!admissible) continue;
@@ -102,24 +103,24 @@ export function baseCase(
       labels.relax(u, v, candidate, edgeIndex);
       tracer.emit(
         9,
-        { edge: edgeIndex, relaxed: v, sets: { U0: [...settledHere] } },
+        { edge: edgeIndex, relaxed: v, sets: { U0: settledHere } },
         `d̂[${vertexLabel(v)}] = ${formatNumber(candidate)}`,
       );
 
       const fresh = !heap.has(v);
       tracer.emit(
         10,
-        { edge: edgeIndex, relaxed: v, sets: { U0: [...settledHere] } },
+        { edge: edgeIndex, relaxed: v, sets: { U0: settledHere } },
         fresh ? `${vertexLabel(v)} not in H` : `${vertexLabel(v)} already in H`,
       );
 
       if (fresh) {
         heap.insert(v, labels.keyOf(v));
-        tracer.emit(11, { edge: edgeIndex, relaxed: v, sets: { U0: [...settledHere] } });
+        tracer.emit(11, { edge: edgeIndex, relaxed: v, sets: { U0: settledHere } });
       } else {
-        tracer.emit(12, { edge: edgeIndex, sets: { U0: [...settledHere] } });
+        tracer.emit(12, { edge: edgeIndex, sets: { U0: settledHere } });
         heap.decreaseKey(v, labels.keyOf(v));
-        tracer.emit(13, { edge: edgeIndex, relaxed: v, sets: { U0: [...settledHere] } });
+        tracer.emit(13, { edge: edgeIndex, relaxed: v, sets: { U0: settledHere } });
       }
     }
   }
@@ -127,7 +128,7 @@ export function baseCase(
   const successful = settledHere.size <= k;
   tracer.emit(
     14,
-    { sets: { U0: [...settledHere] } },
+    { sets: { U0: settledHere } },
     `|U₀|=${settledHere.size} ${successful ? "≤" : ">"} k=${k}`,
   );
 
@@ -140,18 +141,20 @@ export function baseCase(
     frame.locals.U = complete;
     tracer.emit(
       15,
-      { sets: { U: [...complete] } },
+      { sets: { U: complete } },
       `successful: B′ = B = ${formatKey(bound)}, |U| = ${complete.size}`,
     );
   } else {
     boundPrime = [...settledHere].map((v) => labels.keyOf(v)).reduce(maxKey);
+    ops.compare += Math.max(0, settledHere.size - 1);
+    ops.scan += settledHere.size;
     const below = boundPrime;
     complete = new Set([...settledHere].filter((v) => keyLess(labels.keyOf(v), below)));
     frame.locals["B′"] = formatKey(boundPrime);
     frame.locals.U = complete;
     tracer.emit(
       17,
-      { sets: { U: [...complete] } },
+      { sets: { U: complete } },
       `partial: B′ = ${formatKey(boundPrime)}, |U| = ${complete.size}`,
     );
   }

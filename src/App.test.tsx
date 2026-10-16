@@ -104,3 +104,42 @@ describe("session overrides", () => {
     expect(text).toContain("not on stack");
   });
 });
+
+describe("<AppShell /> on the compare screen", () => {
+  const render = (session: Parameters<typeof AppProvider>[0]["initialSession"]) =>
+    renderToStaticMarkup(
+      <AppProvider initialSession={{ screen: "compare", ...session }}>
+        <AppShell />
+      </AppProvider>,
+    );
+  const markup = render({});
+  const text = visibleText(markup);
+
+  it("draws the instance once per algorithm with both listings", () => {
+    expect(markup.match(/<svg/g)?.length).toBe(2);
+    expect(text).toContain("Baseline · binary-heap Dijkstra");
+    expect(text).toContain("Algorithm 3 · Bounded Multi-Source Shortest Path");
+  });
+
+  it("starts both runs at their first step with zeroed counters", () => {
+    expect(text).toContain("function Dijkstra(sA)");
+    expect(text).toContain("function BMSSP(l3, B∞, S{A})");
+    expect(text.match(/settled 1\/24/g)?.length).toBe(2);
+    expect(text).toContain("even with BMSSP");
+  });
+
+  it("offers the sync modes and its own transport, not the debugger's", () => {
+    expect(text).toContain("By settled");
+    expect(text).toContain("Lockstep");
+    expect(markup).toContain('aria-label="Comparison position"');
+    expect(markup).not.toContain("Step into call");
+    expect(markup).not.toContain("Structure D");
+  });
+
+  it("clamps a stale scrubber position to the end of both runs", () => {
+    const end = visibleText(render({ comparePosition: 1e9 }));
+    expect(end).toContain("done · 24 vertices settled");
+    expect(end).toContain("successful execution");
+    expect(end.match(/settled 24\/24/g)?.length).toBe(2);
+  });
+});

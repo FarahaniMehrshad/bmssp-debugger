@@ -1,4 +1,5 @@
 import type { VertexId } from "../graph/types";
+import { snapshotOpCounts, type OpCounts } from "../metrics/OpCounts";
 import type { BlockSnapshot } from "../structures/BoundedBatchQueue";
 import type { HeapSnapshot } from "../structures/PriorityQueue";
 import type { Snapshotable } from "../structures/Snapshotable";
@@ -9,7 +10,9 @@ import type {
   FrameReturn,
   FrameStatus,
   FrozenLocals,
+  LiveStepFocus,
   Locals,
+  MarkedSets,
   StepFocus,
   TraceStep,
 } from "./types";
@@ -30,7 +33,8 @@ export interface LabelStateReader {
 export interface Tracer {
   open(algorithm: AlgorithmName, args: FrameArgs, locals: Locals): Frame;
   close(frame: Frame, ret: FrameReturn, status?: FrameStatus): void;
-  emit(line: number, focus?: StepFocus, note?: string): void;
+  /** `focus` may hold live collections; only a recording tracer copies them. */
+  emit(line: number, focus?: LiveStepFocus, note?: string): void;
   attachQueue(frame: Frame, queue: Snapshotable<BlockSnapshot>): void;
   attachHeap(frame: Frame, heap: Snapshotable<HeapSnapshot>): void;
 }
@@ -70,6 +74,7 @@ export class NullTracer implements Tracer {
 
 export interface RecordingTracerOptions {
   readonly labels: LabelStateReader;
+  readonly ops: Readonly<OpCounts>;
   readonly isMajorLine: (algorithm: AlgorithmName, line: number) => boolean;
   readonly maxSteps: number;
 }
@@ -132,7 +137,7 @@ export class RecordingTracer implements Tracer {
     this.structuresFor(frame.id).heap = heap;
   }
 
-  emit(line: number, focus: StepFocus = {}, note = ""): void {
+  emit(line: number, focus: LiveStepFocus = {}, note = ""): void {
     if (this.stepList.length >= this.options.maxSteps) {
       throw new TraceLimitExceeded(this.options.maxSteps);
     }
@@ -157,8 +162,9 @@ export class RecordingTracer implements Tracer {
       queueFrameId: queueOwner,
       heap: heapOwner === null ? null : (this.structures.get(heapOwner)?.heap?.snapshot() ?? null),
       heapFrameId: heapOwner,
-      focus,
+      focus: freezeFocus(focus),
       note,
+      ops: snapshotOpCounts(this.options.ops),
       major: this.options.isMajorLine(frame.algorithm, line),
     });
   }
@@ -193,10 +199,25 @@ export class RecordingTracer implements Tracer {
   }
 }
 
+function freezeFocus(focus: LiveStepFocus): StepFocus {
+  const { pulled, sets, ...rest } = focus;
+  const frozen: { -readonly [K in keyof StepFocus]: StepFocus[K] } = { ...rest };
+  if (pulled !== undefined) frozen.pulled = [...pulled];
+  if (sets !== undefined) {
+    const frozenSets: { -readonly [K in keyof MarkedSets]: MarkedSets[K] } = {};
+    for (const [name, members] of Object.entries(sets) as [keyof MarkedSets, Iterable<VertexId>][]) {
+      frozenSets[name] = [...members];
+    }
+    frozen.sets = frozenSets;
+  }
+  return frozen;
+}
+
 function freezeLocals(locals: Locals): FrozenLocals {
   const frozen: FrozenLocals = {};
   for (const [name, value] of Object.entries(locals)) {
-    if (value instanceof Set) frozen[name] = [...value];
+    if (typeof value === "function") frozen[name] = value();
+    else if (value instanceof Set) frozen[name] = [...value];
     else if (Array.isArray(value)) frozen[name] = value.slice();
     else frozen[name] = value as FrozenLocals[string];
   }

@@ -1,9 +1,10 @@
+import type { SyncMode } from "../core/compare/alignment";
 import type { VertexId } from "../core/graph/types";
 import type { Granularity } from "../core/trace/navigation";
 import type { AlgorithmName } from "../core/trace/types";
 import { clamp } from "../core/util/format";
 
-export type Screen = "studio" | "debugger";
+export type Screen = "studio" | "debugger" | "compare";
 export type EditorTool = "move" | "vertex" | "edge" | "delete" | "source";
 export type InspectorTab = "variables" | "queue" | "heap" | "stack";
 
@@ -30,6 +31,10 @@ export interface SessionState {
   /** Listing the reader pinned, overriding the one currently executing. */
   readonly pinnedListing: AlgorithmName | null;
   readonly viewport: Viewport;
+  /** How the Compare screen lines up the Dijkstra and BMSSP runs. */
+  readonly syncMode: SyncMode;
+  /** Position on the Compare screen's shared scrubber. */
+  readonly comparePosition: number;
 }
 
 export const initialSessionState: SessionState = {
@@ -42,6 +47,8 @@ export const initialSessionState: SessionState = {
   inspectorTab: "variables",
   pinnedListing: null,
   viewport: IDENTITY_VIEWPORT,
+  syncMode: "settled",
+  comparePosition: 0,
 };
 
 export type SessionAction =
@@ -55,7 +62,10 @@ export type SessionAction =
   | { readonly type: "listing/pin"; readonly algorithm: AlgorithmName | null }
   | { readonly type: "viewport/zoom"; readonly factor: number; readonly cx?: number; readonly cy?: number }
   | { readonly type: "viewport/pan"; readonly x: number; readonly y: number }
-  | { readonly type: "viewport/reset" };
+  | { readonly type: "viewport/reset" }
+  | { readonly type: "compare/goto"; readonly position: number }
+  /** `position` re-anchors the scrubber in the new mode so the reader keeps their place. */
+  | { readonly type: "compare/sync"; readonly mode: SyncMode; readonly position: number };
 
 export function sessionReducer(state: SessionState, action: SessionAction): SessionState {
   switch (action.type) {
@@ -83,6 +93,11 @@ export function sessionReducer(state: SessionState, action: SessionAction): Sess
       return { ...state, viewport: { ...state.viewport, x: action.x, y: action.y } };
     case "viewport/reset":
       return { ...state, viewport: IDENTITY_VIEWPORT };
+    case "compare/goto":
+      // Clamped against the alignment by `useComparison`, like `stepIndex`.
+      return { ...state, comparePosition: Math.max(0, action.position) };
+    case "compare/sync":
+      return { ...state, syncMode: action.mode, comparePosition: Math.max(0, action.position) };
     default:
       return state;
   }

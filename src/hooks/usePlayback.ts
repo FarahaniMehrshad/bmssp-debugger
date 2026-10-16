@@ -12,12 +12,12 @@ export const PLAYBACK_INTERVAL_MS = 260;
  */
 export function usePlayback(): void {
   const trace = useTrace();
-  const { playing, granularity } = useSession();
+  const { playing, granularity, screen } = useSession();
   const dispatch = useSessionDispatch();
   const { index, lastIndex } = useCurrentStep();
 
   useEffect(() => {
-    if (!playing) return;
+    if (!playing || screen !== "debugger") return;
     if (index >= lastIndex) {
       dispatch({ type: "playback/set", playing: false });
       return;
@@ -26,5 +26,5 @@ export function usePlayback(): void {
       dispatch({ type: "step/goto", index: advance(trace.steps, index, 1, granularity) });
     }, PLAYBACK_INTERVAL_MS);
     return () => window.clearTimeout(timer);
-  }, [playing, index, lastIndex, granularity, trace, dispatch]);
+  }, [playing, screen, index, lastIndex, granularity, trace, dispatch]);
 }

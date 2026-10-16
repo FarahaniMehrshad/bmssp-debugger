@@ -8,6 +8,7 @@ import styles from "./layout.module.css";
 const SCREENS = [
   { value: "studio", label: "Graph studio" },
   { value: "debugger", label: "Debugger" },
+  { value: "compare", label: "Compare" },
 ] as const satisfies readonly { value: Screen; label: string }[];
 
 export function Header() {

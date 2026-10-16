@@ -20,6 +20,17 @@ describe("sessionReducer", () => {
     expect(sessionReducer(pinned, { type: "step/goto", index: 12 }).pinnedListing).toBeNull();
   });
 
+  it("never moves the compare scrubber below zero", () => {
+    expect(sessionReducer(initialSessionState, { type: "compare/goto", position: -3 }).comparePosition).toBe(0);
+  });
+
+  it("switches sync mode and re-anchors the compare scrubber in one action", () => {
+    const moved = sessionReducer(initialSessionState, { type: "compare/goto", position: 40 });
+    const synced = sessionReducer(moved, { type: "compare/sync", mode: "lockstep", position: 17 });
+    expect(synced.syncMode).toBe("lockstep");
+    expect(synced.comparePosition).toBe(17);
+  });
+
   it("never goes below step zero", () => {
     expect(sessionReducer(initialSessionState, { type: "step/goto", index: -9 }).stepIndex).toBe(0);
   });

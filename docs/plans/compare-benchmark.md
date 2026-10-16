@@ -1,0 +1,105 @@
+# Plan: Dijkstra vs BMSSP — side-by-side comparison & benchmark
+
+Goal: animate binary-heap Dijkstra and BMSSP side by side on the same graph, then
+measure both across a sweep of graph sizes to see where (if anywhere) BMSSP pulls ahead.
+
+## Decisions
+
+| Topic | Decision |
+|-------|----------|
+| Baseline | Binary-heap Dijkstra (same `BinaryHeap` as BaseCase). The O(n²) `dijkstra.ts` stays as the independent correctness oracle. |
+| Sync modes | Selectable: lockstep by step index · normalized progress · settled-vertex count |
+| Metrics | Operation counts (primary) + wall-clock (median of repeated untraced runs) |
+| No crossover in range | BMSSP/Dijkstra ratio chart with a log-log trend line and a clearly-labelled *projected* crossover |
+| Graph families | Existing generator, sweep n geometrically at fixed m/n |
+| k / t in sweeps | Paper-scaled (k = ⌊log^{1/3} n⌋, t = ⌊log^{2/3} n⌋) by default, optional overlay with the studio's fixed k/t |
+| Op model | One shared `OpCounts` record both algorithms report into, with per-category breakdown + total |
+| Runner | Web Worker inside the app |
+| UI | New **Compare** and **Benchmark** screens in the header |
+| Dijkstra view | Pseudocode listing + traced steps, matching the debugger |
+| Live stats | Running op counters under each canvas with a "who's ahead" badge |
+| Charts | Add a library — tentatively **uPlot** (small, fast, real log axes) |
+
+## Operation model
+
+Categories in `core/metrics/OpCounts.ts`:
+
+- `relax` — an edge relaxation was *tested* (`d[u] + w` vs `d[v]`)
+- `improve` — a test succeeded and `d[v]` was written
+- `compare` — a key/value comparison inside a data structure or a min/max reduction
+- `insert` — an item entered a structure (heap insert, D.Insert, each BatchPrepend item)
+- `extract` — an item left a structure (ExtractMin, each item returned by Pull)
+- `decreaseKey` — an in-place key decrease
+- `scan` — other linear work over elements/edges not captured above (e.g. FindPivots'
+  tight-forest edge scan, BlockQueue's linear key search). This keeps the counts honest
+  about *this implementation*, not just the paper's idealised bounds.
+
+Comparisons are counted inside the structures, so both algorithms pay for them in the same place.
+
+## Phases
+
+1. **OpCounts + counted structures** — counters threaded through `ExecutionContext`,
+   `LabelStore`, `BinaryHeap`, `BlockQueue`; per-step snapshot on `TraceStep`; totals on `Trace`;
+   `solve()` accepts an `ops` sink. ✅
+2. **Traced Dijkstra + listing** — `core/algorithm/heapDijkstra.ts`, `solveDijkstra()` /
+   `runDijkstraTrace()`, `"Dijkstra"` in `AlgorithmName`, listing + major lines; tests against the oracle. ✅
+3. **Alignment** — `core/compare/alignment.ts`: precomputed monotone index arrays for the
+   three sync modes; `positionOf` maps a step on either side back to the scrubber.
+   "Settled" is `step.settled` (what the canvas paints); settled mode is a merge walk that
+   advances whichever side is behind, so every step of both runs is visited. ✅
+4. **Compare screen** — two canvases (shared pan/zoom), two code viewers, shared playback
+   with sync-mode selector, live op counters. ✅ `components/compare/`, `hooks/useComparison.ts`
+   (alignment, controls, playback), `core/compare/navigation.ts` (operation-granularity
+   stepping on the shared scrubber), `view/compareView.ts` (counter strip + "vs" badge).
+   Debugger and Compare playback are gated to their own screens.
+5. **Bench core + worker** — `core/bench/sweep.ts`, `core/bench/trend.ts`,
+   `src/workers/bench.worker.ts`; streaming points, progress, cancel, distance checks.
+6. **Benchmark screen** — config form, progress, charts (ops vs n, time vs n, ratio + trend,
+   per-category breakdown), CSV/JSON export.
+
+## Expectations
+
+With paper-scaled parameters k stays around 2–3 even at n = 10⁶, and the current
+`BlockQueue` is a straightforward (not amortised-optimal) realisation of Lemma 3.3. Expect
+BMSSP to trail on total work within feasible n; the ratio chart and its trend are how the
+benchmark answers "when", with the projection labelled as such.
+
+## Findings from the phase-2 probe (m = 3n, paper-scaled k/t)
+
+Four problems surfaced; the first three are **fixed**:
+
+1. ✅ **Untraced runs paid for tracing.** `emit` focus arguments copied whole vertex sets even
+   under `NullTracer` (headless Dijkstra was quadratic: 3.2 s at n = 16k). Focus now takes live
+   collections that only `RecordingTracer` copies; costly locals (`K`, `F`, `treeSizes`) are thunks.
+   Verified step-for-step identical traces on 91 instances.
+2. ✅ **FindPivots scanned all of E per call** to build F. It now inspects only edges out of W.
+3. ✅ **BMSSP returned wrong distances on most graphs above ~1k vertices (pre-existing).** With
+   numeric bounds, a Pull whose next-smallest value tied the pulled ones returned separator
+   B_i equal to them; the child settled nothing below B_i and line 21 re-queued only
+   [B′_i, B_i) = ∅, so those vertices were silently lost. Smallest repro: n = 10, m = 12,
+   seed 62, k = 2, t = 1. Fixed by implementing **Assumption 2.1** properly: every rank and
+   bound is a `PathKey` ⟨length, hops, vertex⟩ (`core/graph/pathKey.ts`); relaxation compares
+   ⟨length, hops, predecessor⟩. Hops make it safe with zero-weight edges. Golden traces
+   re-captured; regression tests added (repro, n = 2000, zero/equal weights).
+   Stress check: 0 / 4 800 small instances and 0 mismatches up to n = 64k.
+
+### Op counts after the fixes (BMSSP now does the work it was skipping)
+
+| n | Dijkstra ops | BMSSP ops | ratio |
+|---|---|---|---|
+| 1 000 | 21k | 97k | 4.6× |
+| 4 000 | 101k | 887k | 8.8× |
+| 16 000 | 468k | 18.1M | 38.7× |
+| 64 000 | 2.1M | 278M | 131× |
+| 256 000 | 9.5M | 3.19B | 335× |
+
+At n = 16k, **99% of BMSSP's operations are inside `BlockQueue`**: 9.5M comparisons (every
+`insert` re-sorts its block, O(M log M)) and 8.3M scans (`removeKey` is a linear search over D).
+BMSSP's own work — relaxations plus its scans — is ≈ 0.23M, *below* Dijkstra's 0.47M total.
+
+4. ⏳ **`BlockQueue` is not Lemma 3.3.** The lemma needs: blocks kept unsorted with
+   median-split on overflow (O(M) amortised, no per-insert sort), a balanced search over D1
+   block bounds for `insert` (O(log(N/M))), and an O(1) key → block index for removal. Until
+   this lands, the benchmark measures this queue, not BMSSP. **Prerequisite for phase 5**;
+   the structure tests and golden traces guard it (pull order is fully determined by ranks,
+   so traces should only change where block layout is displayed).

@@ -1,4 +1,5 @@
 import { useMemo } from "react";
+import type { TraceStep } from "../../core/trace/types";
 import { useCurrentStep } from "../../hooks/useCurrentStep";
 import { useGraphInteraction } from "../../hooks/useGraphInteraction";
 import { useSession, useWorkspace } from "../../hooks/useAppState";
@@ -14,18 +15,34 @@ import styles from "./graph.module.css";
 
 const VIEWBOX = "0 0 1000 700";
 
+export interface GraphReplay {
+  readonly step: TraceStep | null;
+  readonly title: string;
+  readonly accent: string;
+}
+
+interface GraphCanvasProps {
+  /**
+   * Paint this step instead of the debugger's current one — used by the
+   * Compare panes. Pan and zoom still go through the shared session viewport,
+   * so side-by-side canvases move together.
+   */
+  readonly replay?: GraphReplay;
+}
+
 /**
  * Renders the instance. Which vertices are painted how is decided entirely by
  * `view/graphView` from the current step, so this component holds no algorithm
  * knowledge and no pointer state.
  */
-export function GraphCanvas() {
+export function GraphCanvas({ replay }: GraphCanvasProps) {
   const workspace = useWorkspace();
   const session = useSession();
-  const { step } = useCurrentStep();
+  const current = useCurrentStep();
   const interaction = useGraphInteraction();
 
-  const debugging = session.screen === "debugger";
+  const step = replay ? replay.step : current.step;
+  const debugging = replay !== undefined || session.screen === "debugger";
   const highlights = useMemo(
     () => computeHighlights(debugging ? step : null),
     [debugging, step],
@@ -53,7 +70,13 @@ export function GraphCanvas() {
   return (
     <Panel className={styles.canvasPanel}>
       <PanelHeader>
-        <PanelTitle>Graph</PanelTitle>
+        {replay ? (
+          <PanelTitle>
+            <span style={{ color: replay.accent }}>{replay.title}</span>
+          </PanelTitle>
+        ) : (
+          <PanelTitle>Graph</PanelTitle>
+        )}
         <span className={styles.hint}>
           {debugging
             ? step
@@ -61,7 +84,7 @@ export function GraphCanvas() {
               : ""
             : "drag vertices to reposition"}
         </span>
-        <GraphLegend />
+        {!replay && <GraphLegend />}
       </PanelHeader>
 
       <div className={styles.stage}>

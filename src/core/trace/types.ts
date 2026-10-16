@@ -1,21 +1,27 @@
 import type { PathKey } from "../graph/pathKey";
 import type { VertexId } from "../graph/types";
+import type { OpCounts } from "../metrics/OpCounts";
 import type { BlockSnapshot } from "../structures/BoundedBatchQueue";
 import type { HeapSnapshot } from "../structures/PriorityQueue";
 
-export type AlgorithmName = "BMSSP" | "FindPivots" | "BaseCase";
+export type AlgorithmName = "BMSSP" | "FindPivots" | "BaseCase" | "Dijkstra";
 
-/** Live value held on a frame while it runs. Sets stay live so later steps see later contents. */
+/** Frozen value stored on a step. */
+export type FrozenLocalValue = number | string | boolean | null | readonly (number | string)[];
+
+/**
+ * Live value held on a frame while it runs. Sets stay live so later steps see
+ * later contents; a thunk defers costly formatting until a step is recorded,
+ * so untraced runs never pay for it.
+ */
 export type LocalValue =
   | number
   | string
   | boolean
   | null
   | readonly (number | string)[]
-  | ReadonlySet<number>;
-
-/** Frozen value stored on a step. */
-export type FrozenLocalValue = number | string | boolean | null | readonly (number | string)[];
+  | ReadonlySet<number>
+  | (() => FrozenLocalValue);
 
 export type Locals = Record<string, LocalValue>;
 export type FrozenLocals = Record<string, FrozenLocalValue>;
@@ -41,6 +47,19 @@ export interface StepFocus {
   readonly forest?: readonly number[];
   readonly pulled?: readonly VertexId[];
   readonly sets?: MarkedSets;
+}
+
+/** `MarkedSets` as an algorithm passes them: live collections, not copies. */
+export type LiveMarkedSets = { readonly [K in keyof MarkedSets]?: Iterable<VertexId> };
+
+/**
+ * What an algorithm hands to `Tracer.emit`. Collections are passed live and
+ * only copied by a recording tracer, so a headless run allocates nothing
+ * proportional to their size.
+ */
+export interface LiveStepFocus extends Omit<StepFocus, "pulled" | "sets"> {
+  readonly pulled?: Iterable<VertexId>;
+  readonly sets?: LiveMarkedSets;
 }
 
 export type FrameStatus = "running" | "done" | "success" | "partial" | "early" | "truncated";
@@ -96,6 +115,8 @@ export interface TraceStep {
   readonly heapFrameId: number | null;
   readonly focus: StepFocus;
   readonly note: string;
+  /** Cumulative operation counts at the moment this step was emitted. */
+  readonly ops: Readonly<OpCounts>;
   /** True for lines that count as one operation in coarse stepping mode. */
   readonly major: boolean;
 }
@@ -117,4 +138,6 @@ export interface Trace {
   readonly truncated: boolean;
   readonly params: TraceParams;
   readonly relaxations: readonly number[];
+  /** Operation counts for the whole (possibly truncated) run. */
+  readonly ops: Readonly<OpCounts>;
 }

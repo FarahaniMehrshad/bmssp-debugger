@@ -1,5 +1,6 @@
 import { pathKey, type PathKey } from "../graph/pathKey";
 import type { VertexId } from "../graph/types";
+import { createOpCounts, type OpCounts } from "../metrics/OpCounts";
 import type { LabelStateReader } from "../trace/Tracer";
 
 /**
@@ -16,7 +17,12 @@ export class LabelStore implements LabelStateReader {
   readonly settled = new Set<VertexId>();
   readonly relaxations: number[];
 
-  constructor(order: number, source: VertexId, edgeCount: number) {
+  constructor(
+    order: number,
+    source: VertexId,
+    edgeCount: number,
+    private readonly ops: OpCounts = createOpCounts(),
+  ) {
     this.distances = new Array<number>(order).fill(Infinity);
     this.predecessors = new Array<number>(order).fill(-1);
     this.hops = new Array<number>(order).fill(Infinity);
@@ -60,6 +66,7 @@ export class LabelStore implements LabelStateReader {
 
   /** Unconditional relaxation; the guard lives in the calling pseudocode line. */
   relax(u: VertexId, v: VertexId, value: number, edgeIndex: number): void {
+    this.ops.improve++;
     this.distances[v] = value;
     this.hops[v] = (this.hops[u] ?? Infinity) + 1;
     this.predecessors[v] = u;

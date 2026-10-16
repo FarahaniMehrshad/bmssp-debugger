@@ -1,5 +1,6 @@
 import { useContext, type Dispatch } from "react";
 import {
+  DijkstraTraceContext,
   SessionContext,
   SessionDispatchContext,
   TraceContext,
@@ -27,3 +28,6 @@ export const useSessionDispatch = (): Dispatch<SessionAction> =>
   required(useContext(SessionDispatchContext), "useSessionDispatch");
 
 export const useTrace = (): Trace => required(useContext(TraceContext), "useTrace");
+
+export const useDijkstraTrace = (): Trace =>
+  required(useContext(DijkstraTraceContext), "useDijkstraTrace");

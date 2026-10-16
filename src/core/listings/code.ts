@@ -91,6 +91,29 @@ export const LISTINGS: Record<AlgorithmName, Listing> = {
       line(17, 2, "return B′ ← max_{v∈U₀} d̂[v],  U ← {v ∈ U₀ : d̂[v] < B′}", "ret"),
     ],
   },
+  Dijkstra: {
+    algorithm: "Dijkstra",
+    title: "Dijkstra",
+    caption: "Baseline · binary-heap Dijkstra, O((m + n) log n)",
+    signature: "Dijkstra(s)",
+    lines: [
+      line(1, 0, "function Dijkstra(s)", "sig"),
+      line(2, 1, "d̂[v] ← ∞ for all v ;  d̂[s] ← 0 ;  U ← ∅"),
+      line(3, 1, "initialize a binary heap H with ⟨s, 0⟩"),
+      line(4, 1, "while H is non-empty do"),
+      line(5, 2, "⟨u, d̂[u]⟩ ← H.ExtractMin()"),
+      line(6, 2, "U ← U ∪ {u}"),
+      line(7, 2, "for edge e = (u,v) do"),
+      line(8, 3, "if d̂[u] + w_uv < d̂[v] then"),
+      line(9, 4, "d̂[v] ← d̂[u] + w_uv"),
+      line(10, 4, "if v is not in H then"),
+      line(11, 5, "H.Insert(⟨v, d̂[v]⟩)"),
+      line(12, 4, "else"),
+      line(13, 5, "H.DecreaseKey(⟨v, d̂[v]⟩)"),
+      line(14, 1, "return d̂, U", "ret"),
+    ],
+  },
 };
 
+/** The listings the BMSSP debugger tabs between (Dijkstra lives on the Compare screen). */
 export const ALGORITHM_ORDER: readonly AlgorithmName[] = ["BMSSP", "FindPivots", "BaseCase"];

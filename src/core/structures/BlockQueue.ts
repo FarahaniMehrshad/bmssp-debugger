@@ -1,4 +1,5 @@
 import { compareKeys, keyAtMost, keyLess, type PathKey } from "../graph/pathKey";
+import { createOpCounts, type OpCounts } from "../metrics/OpCounts";
 import type { BlockSnapshot, BoundedBatchQueue, PullResult } from "./BoundedBatchQueue";
 import type { KeyedValue, Ranked, Snapshotable } from "./Snapshotable";
 
@@ -21,6 +22,9 @@ const byRank = (a: Entry, b: Entry): number => compareKeys(a.rank, b.rank) || a.
  * Two zones: `prepended` (D0) receives whole batches at the front and always
  * holds the smallest values; `inserted` (D1) is a sequence of blocks with
  * non-decreasing upper bounds that split when they exceed `capacity`.
+ *
+ * Rank comparisons (including those inside sorts) are charged to
+ * `ops.compare`; linear key searches are charged to `ops.scan`.
  */
 export class BlockQueue implements BoundedBatchQueue<number>, Snapshotable<BlockSnapshot> {
   private readonly capacity: number;
@@ -28,8 +32,17 @@ export class BlockQueue implements BoundedBatchQueue<number>, Snapshotable<Block
   private prepended: Entry[][] = [];
   private inserted: BoundedBlock[];
   private readonly rankOf = new Map<number, PathKey>();
+  private readonly byRank: (a: Entry, b: Entry) => number;
 
-  constructor(capacity: number, upperBound: PathKey) {
+  constructor(
+    capacity: number,
+    upperBound: PathKey,
+    private readonly ops: OpCounts = createOpCounts(),
+  ) {
+    this.byRank = (a, b) => {
+      ops.compare++;
+      return byRank(a, b);
+    };
     this.capacity = Math.max(1, capacity | 0);
     this.upperBound = upperBound;
     this.inserted = [{ bound: upperBound, items: [] }];
@@ -49,16 +62,21 @@ export class BlockQueue implements BoundedBatchQueue<number>, Snapshotable<Block
   insert(key: number, rank: PathKey): boolean {
     const previous = this.rankOf.get(key);
     if (previous !== undefined) {
+      this.ops.compare++;
       if (keyAtMost(previous, rank)) return false;
       this.removeKey(key);
     }
     this.rankOf.set(key, rank);
+    this.ops.insert++;
 
-    let index = this.inserted.findIndex((block) => keyAtMost(rank, block.bound));
+    let index = this.inserted.findIndex((block) => {
+      this.ops.compare++;
+      return keyAtMost(rank, block.bound);
+    });
     if (index < 0) index = this.inserted.length - 1;
     const block = this.inserted[index] as BoundedBlock;
     block.items.push({ key, rank });
-    block.items.sort(byRank);
+    block.items.sort(this.byRank);
     if (block.items.length > this.capacity) this.split(index);
     return true;
   }
@@ -67,19 +85,22 @@ export class BlockQueue implements BoundedBatchQueue<number>, Snapshotable<Block
     const staged = new Map<number, PathKey>();
     for (const { key, rank } of items) {
       const current = this.rankOf.get(key);
+      if (current !== undefined) this.ops.compare++;
       // An existing rank that is at least as good wins, unless this key was
       // already accepted earlier in the same batch (in which case it has
       // already left the blocks and must be re-landed).
       if (current !== undefined && keyAtMost(current, rank) && !staged.has(key)) continue;
       if (current !== undefined) this.removeKey(key);
       const best = staged.get(key);
+      if (best !== undefined) this.ops.compare++;
       if (best === undefined || keyLess(rank, best)) staged.set(key, rank);
     }
 
     const entries: Entry[] = [...staged.entries()]
       .map(([key, rank]) => ({ key, rank }))
-      .sort(byRank);
+      .sort(this.byRank);
     if (entries.length === 0) return 0;
+    this.ops.insert += entries.length;
 
     for (const entry of entries) this.rankOf.set(entry.key, entry.rank);
 
@@ -98,11 +119,12 @@ export class BlockQueue implements BoundedBatchQueue<number>, Snapshotable<Block
     const candidates = [
       ...this.collectPrefix(this.prepended),
       ...this.collectPrefix(this.inserted.map((b) => b.items)),
-    ].sort(byRank);
+    ].sort(this.byRank);
 
     const exhausted = this.size <= this.capacity;
     const chosen = exhausted ? candidates.slice() : candidates.slice(0, this.capacity);
 
+    this.ops.extract += chosen.length;
     for (const entry of chosen) this.removeEntry(entry);
     const remaining = exhausted ? null : this.minRemaining();
     for (const entry of chosen) this.rankOf.delete(entry.key);
@@ -154,6 +176,7 @@ export class BlockQueue implements BoundedBatchQueue<number>, Snapshotable<Block
   private removeKey(key: number): void {
     for (const block of this.prepended) {
       const i = block.findIndex((e) => e.key === key);
+      this.ops.scan += i >= 0 ? i + 1 : block.length;
       if (i >= 0) {
         block.splice(i, 1);
         return;
@@ -161,6 +184,7 @@ export class BlockQueue implements BoundedBatchQueue<number>, Snapshotable<Block
     }
     for (const block of this.inserted) {
       const i = block.items.findIndex((e) => e.key === key);
+      this.ops.scan += i >= 0 ? i + 1 : block.items.length;
       if (i >= 0) {
         block.items.splice(i, 1);
         return;
@@ -174,12 +198,12 @@ export class BlockQueue implements BoundedBatchQueue<number>, Snapshotable<Block
 
   private minRemaining(): PathKey | null {
     let min: PathKey | null = null;
-    for (const block of this.prepended) {
-      for (const e of block) if (min === null || keyLess(e.rank, min)) min = e.rank;
-    }
-    for (const block of this.inserted) {
-      for (const e of block.items) if (min === null || keyLess(e.rank, min)) min = e.rank;
-    }
+    const visit = (e: Entry): void => {
+      if (min !== null) this.ops.compare++;
+      if (min === null || keyLess(e.rank, min)) min = e.rank;
+    };
+    for (const block of this.prepended) block.forEach(visit);
+    for (const block of this.inserted) block.items.forEach(visit);
     return min;
   }
 

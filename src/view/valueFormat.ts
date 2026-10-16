@@ -9,7 +9,7 @@ const SET_VALUED = new Set([
 ]);
 
 /** Locals that name a vertex, so the value should read as a label. */
-const VERTEX_VALUED = new Set(["u", "v", "x"]);
+const VERTEX_VALUED = new Set(["u", "v", "x", "s"]);
 
 /** Preferred display order in the variables panel; anything else follows. */
 const DISPLAY_ORDER: readonly string[] = [

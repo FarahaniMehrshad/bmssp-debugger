@@ -1,0 +1,102 @@
+.pane {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.pane > section:first-child {
+  flex: 1.9;
+  min-height: 0;
+}
+
+.listingPanel {
+  flex: 1;
+  min-height: 0;
+}
+
+.listingHead {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--panel-border-soft);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--heading);
+}
+
+.listingCaption {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--text-dim);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.stats {
+  flex: 0 0 auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  padding: 8px 12px;
+  border-radius: var(--radius-control);
+  border: 1px solid var(--panel-border-soft);
+  background: var(--inset-bg);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  color: var(--text-muted);
+}
+
+.statMeta {
+  color: var(--text-dim);
+}
+
+.statCell strong {
+  font-weight: 500;
+  color: #cfdcf5;
+}
+
+.statSummary {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-strong);
+}
+
+.statSummary strong {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.delta {
+  padding: 2px 8px;
+  border-radius: 6px;
+  font-size: 10.5px;
+}
+
+.deltaAhead {
+  background: rgba(63, 208, 201, 0.14);
+  color: #7fe6de;
+}
+
+.deltaBehind {
+  background: rgba(255, 122, 138, 0.14);
+  color: #ff9aa6;
+}
+
+.deltaEven {
+  background: rgba(150, 180, 255, 0.1);
+  color: #8d9cba;
+}

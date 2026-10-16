@@ -1,4 +1,4 @@
-import type { Frame, TraceStep } from "../core/trace/types";
+import type { AlgorithmName, Frame, TraceStep } from "../core/trace/types";
 import { formatKey } from "../core/graph/pathKey";
 import { palette } from "../styles/palette";
 
@@ -13,11 +13,12 @@ export interface CallStackRow {
   readonly jumpTo: number;
 }
 
-const COLOR_BY_ALGORITHM = {
+const COLOR_BY_ALGORITHM: Record<AlgorithmName, string> = {
   BMSSP: palette.frontier,
   FindPivots: palette.witness,
   BaseCase: palette.complete,
-} as const;
+  Dijkstra: palette.baseline,
+};
 
 /** Walks the call tree in execution order, marking what is still on the stack. */
 export function buildCallStackRows(

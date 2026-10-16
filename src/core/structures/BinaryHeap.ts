@@ -1,4 +1,5 @@
 import { compareKeys, type PathKey } from "../graph/pathKey";
+import { createOpCounts, type OpCounts } from "../metrics/OpCounts";
 import type { HeapSnapshot, PriorityQueue } from "./PriorityQueue";
 import type { Ranked, Snapshotable } from "./Snapshotable";
 
@@ -10,10 +11,13 @@ interface Entry {
 /**
  * Array-backed binary min-heap with a key -> index map for decrease-key,
  * ordered by full `PathKey` so equal lengths still extract deterministically.
+ * Every rank comparison is charged to `ops.compare`.
  */
 export class BinaryHeap implements PriorityQueue<number>, Snapshotable<HeapSnapshot> {
   private readonly entries: Entry[] = [];
   private readonly indexOf = new Map<number, number>();
+
+  constructor(private readonly ops: OpCounts = createOpCounts()) {}
 
   get size(): number {
     return this.entries.length;
@@ -28,6 +32,7 @@ export class BinaryHeap implements PriorityQueue<number>, Snapshotable<HeapSnaps
       this.decreaseKey(key, rank);
       return;
     }
+    this.ops.insert++;
     this.entries.push({ key, rank });
     this.indexOf.set(key, this.entries.length - 1);
     this.siftUp(this.entries.length - 1);
@@ -37,7 +42,9 @@ export class BinaryHeap implements PriorityQueue<number>, Snapshotable<HeapSnaps
     const i = this.indexOf.get(key);
     if (i === undefined) return;
     const entry = this.entries[i];
+    this.ops.compare++;
     if (!entry || compareKeys(rank, entry.rank) > 0) return;
+    this.ops.decreaseKey++;
     entry.rank = rank;
     this.siftUp(i);
   }
@@ -45,6 +52,7 @@ export class BinaryHeap implements PriorityQueue<number>, Snapshotable<HeapSnaps
   extractMin(): Ranked<number> {
     const top = this.entries[0];
     if (!top) throw new RangeError("extractMin on an empty heap");
+    this.ops.extract++;
     const last = this.entries.pop() as Entry;
     this.indexOf.delete(top.key);
     if (this.entries.length > 0) {
@@ -60,6 +68,7 @@ export class BinaryHeap implements PriorityQueue<number>, Snapshotable<HeapSnaps
   }
 
   private less(i: number, j: number): boolean {
+    this.ops.compare++;
     return compareKeys((this.entries[i] as Entry).rank, (this.entries[j] as Entry).rank) < 0;
   }
 
