@@ -1,7 +1,7 @@
 import type { BmsspParameters } from "../algorithm/ExecutionContext";
 import { solve, solveDijkstra, type RunOptions } from "../algorithm/runTrace";
 import { buildAdjacency } from "../graph/adjacency";
-import { DEFAULT_GENERATION_PARAMS, generateTopology } from "../graph/generate";
+import { DEFAULT_GENERATION_PARAMS, generateTopology, type GenerationParams } from "../graph/generate";
 import type { GraphTopology } from "../graph/types";
 import { createOpCounts, totalOps, type OpCounts } from "../metrics/OpCounts";
 import { paperParameters } from "./params";
@@ -21,7 +21,14 @@ export interface SweepConfig {
   readonly density: number;
   /** Independent random instances per size. */
   readonly seeds: number;
-  /** Untimed runs per series before measuring, so the JIT has settled. */
+  /**
+   * Untimed runs of every series on a small graph before the first size, so
+   * the JIT has compiled the hot paths before anything is timed. Without it
+   * the smallest size is measured cold (a 7.9× time ratio at n = 1k, vs 3.6×
+   * at 2k, in the first sweep).
+   */
+  readonly jitWarmup: number;
+  /** Untimed runs per series on each instance before measuring it. */
   readonly warmup: number;
   /** Timed runs per series and instance; the median is reported. */
   readonly repeats: number;
@@ -36,6 +43,7 @@ export const DEFAULT_SWEEP_CONFIG: SweepConfig = {
   sizes: [1024, 2048, 4096, 8192, 16384, 32768, 65536, 131072],
   density: 3,
   seeds: 3,
+  jitWarmup: 5,
   warmup: 1,
   repeats: 3,
   weightMin: DEFAULT_GENERATION_PARAMS.weightMin,
@@ -101,31 +109,23 @@ export function* runSweep(
   const total = config.sizes.length * config.seeds;
   let index = 0;
 
+  if (config.jitWarmup > 0 && config.sizes.length > 0) {
+    const n = Math.min(2048, config.sizes[0]);
+    const topology = generateTopology({ ...instanceParams(config, n, 0), seed: 0x5eed });
+    const adjacency = buildAdjacency(topology);
+    const series = seriesFor(config, n);
+    for (let w = 0; w < config.jitWarmup; w++) for (const s of series) s.run(topology, { adjacency });
+  }
+
   for (const n of config.sizes) {
-    const paper = paperParameters(n);
-    const series: Series[] = [
-      { id: "dijkstra", params: null, run: (g, o) => solveDijkstra(g, o) },
-      { id: "bmssp", params: paper, run: (g, o) => solve(g, { ...o, params: paper }) },
-    ];
-    if (config.fixedParams) {
-      const fixed = config.fixedParams;
-      series.push({ id: "bmssp-fixed", params: fixed, run: (g, o) => solve(g, { ...o, params: fixed }) });
-    }
+    const series = seriesFor(config, n);
 
     for (let seed = 1; seed <= config.seeds; seed++) {
-      const m = Math.max(n - 1, Math.round(config.density * n));
-      yield { type: "instance", n, m, seed, index, total };
+      const params = instanceParams(config, n, seed);
+      yield { type: "instance", n, m: params.size, seed, index, total };
       index++;
 
-      const topology = generateTopology({
-        order: n,
-        size: m,
-        seed,
-        source: 0,
-        weightMin: config.weightMin,
-        weightMax: config.weightMax,
-        sparsity: config.sparsity,
-      });
+      const topology = generateTopology(params);
       const adjacency = buildAdjacency(topology);
 
       for (const s of series) {
@@ -175,6 +175,32 @@ export function* runSweep(
     }
   }
   yield { type: "done", elapsedMs: clock() - started };
+}
+
+function seriesFor(config: SweepConfig, n: number): Series[] {
+  const paper = paperParameters(n);
+  const series: Series[] = [
+    { id: "dijkstra", params: null, run: (g, o) => solveDijkstra(g, o) },
+    { id: "bmssp", params: paper, run: (g, o) => solve(g, { ...o, params: paper }) },
+  ];
+  if (config.fixedParams) {
+    const fixed = config.fixedParams;
+    series.push({ id: "bmssp-fixed", params: fixed, run: (g, o) => solve(g, { ...o, params: fixed }) });
+  }
+  return series;
+}
+
+/** Generator inputs for one instance: m = density · n, never below a spanning tree. */
+export function instanceParams(config: SweepConfig, n: number, seed: number): GenerationParams {
+  return {
+    order: n,
+    size: Math.max(n - 1, Math.round(config.density * n)),
+    seed,
+    source: 0,
+    weightMin: config.weightMin,
+    weightMax: config.weightMax,
+    sparsity: config.sparsity,
+  };
 }
 
 export function median(values: readonly number[]): number {

@@ -1,3 +1,4 @@
+import { BenchmarkScreen } from "../benchmark/BenchmarkScreen";
 import { ComparePlaybackBar } from "../compare/ComparePlaybackBar";
 import { CompareScreen } from "../compare/CompareScreen";
 import { PlaybackBar } from "../debugger/PlaybackBar";
@@ -12,7 +13,8 @@ import styles from "./layout.module.css";
 
 /**
  * Screens over one instance: the studio builds it, the debugger replays the
- * BMSSP trace of it, and Compare replays Dijkstra and BMSSP side by side. The
+ * BMSSP trace of it, Compare replays Dijkstra and BMSSP side by side, and
+ * Benchmark measures both across graph sizes. The
  * studio and debugger share one canvas because the graph is the same object —
  * only the decoration changes; Compare draws it twice.
  */
@@ -27,6 +29,8 @@ export function AppShell() {
       <main className={styles.main}>
         {screen === "compare" ? (
           <CompareScreen />
+        ) : screen === "benchmark" ? (
+          <BenchmarkScreen />
         ) : (
           <>
             <GraphCanvas />

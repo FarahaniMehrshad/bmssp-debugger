@@ -65,7 +65,14 @@ Comparisons are counted inside the structures, so both algorithms pay for them i
      `always-below` or `insufficient`.
    - Worker + `benchClient.ts`: a fresh worker per run; cancel terminates it immediately.
 6. **Benchmark screen** — config form, progress, charts (ops vs n, time vs n, ratio + trend,
-   per-category breakdown), CSV/JSON export.
+   per-category breakdown), CSV/JSON export. ✅ uPlot charts (log axes, direct end labels,
+   parity line, measured/projected crossover marker), callouts that say "measured" or
+   "extrapolated", a breakdown and a table view; `BenchmarkProvider` keeps a run alive across
+   screens. Chart colours validated with the dataviz checker (dark surface, all pairs).
+   The sweep now does a global JIT warmup before the first size.
+7. **Native engine (C++)** — for n ≥ 10M: port generator, Dijkstra, BMSSP and the op model;
+   prove parity with the TS engine on small n; emit the same JSON; import it in the
+   Benchmark screen. Above a size threshold: 1 seed × 1 repeat.
 
 ## Expectations
 

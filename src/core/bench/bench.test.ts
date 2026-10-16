@@ -14,6 +14,7 @@ const small: SweepConfig = {
   ...DEFAULT_SWEEP_CONFIG,
   sizes: [64, 128],
   seeds: 2,
+  jitWarmup: 1,
   warmup: 0,
   repeats: 2,
   fixedParams: { k: 3, t: 2 },

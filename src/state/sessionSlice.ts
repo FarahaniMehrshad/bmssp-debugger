@@ -4,7 +4,7 @@ import type { Granularity } from "../core/trace/navigation";
 import type { AlgorithmName } from "../core/trace/types";
 import { clamp } from "../core/util/format";
 
-export type Screen = "studio" | "debugger" | "compare";
+export type Screen = "studio" | "debugger" | "compare" | "benchmark";
 export type EditorTool = "move" | "vertex" | "edge" | "delete" | "source";
 export type InspectorTab = "variables" | "queue" | "heap" | "stack";
 

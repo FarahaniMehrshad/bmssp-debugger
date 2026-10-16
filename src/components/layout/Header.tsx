@@ -9,6 +9,7 @@ const SCREENS = [
   { value: "studio", label: "Graph studio" },
   { value: "debugger", label: "Debugger" },
   { value: "compare", label: "Compare" },
+  { value: "benchmark", label: "Benchmark" },
 ] as const satisfies readonly { value: Screen; label: string }[];
 
 export function Header() {

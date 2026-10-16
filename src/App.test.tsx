@@ -2,7 +2,9 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import App from "./App";
 import { AppShell } from "./components/layout/AppShell";
+import { DEFAULT_SWEEP_CONFIG, runSweep, type SweepPoint } from "./core/bench/sweep";
 import { AppProvider } from "./state/AppProvider";
+import { initialBenchmarkState } from "./state/benchmarkSlice";
 
 /**
  * Smoke tests over the whole tree. These catch the wiring mistakes a refactor
@@ -141,5 +143,43 @@ describe("<AppShell /> on the compare screen", () => {
     expect(end).toContain("done · 24 vertices settled");
     expect(end).toContain("successful execution");
     expect(end.match(/settled 24\/24/g)?.length).toBe(2);
+  });
+});
+
+describe("<AppShell /> on the benchmark screen", () => {
+  it("explains the sweep and offers the run controls before anything has run", () => {
+    const text = visibleText(
+      renderToStaticMarkup(
+        <AppProvider initialSession={{ screen: "benchmark" }}>
+          <AppShell />
+        </AppProvider>,
+      ),
+    );
+    expect(text).toContain("Where does BMSSP overtake Dijkstra?");
+    expect(text).toContain("Run benchmark");
+    expect(text).toMatch(/8 sizes \(1\.0k → 131k\)/);
+    expect(text).not.toContain("Step into call");
+  });
+
+  it("renders callouts, chart frames, the breakdown and the table from results", () => {
+    let tick = 0;
+    const config = { ...DEFAULT_SWEEP_CONFIG, sizes: [64, 128], seeds: 1, jitWarmup: 0, warmup: 0, repeats: 1 };
+    const points: SweepPoint[] = [...runSweep(config, () => tick++)].flatMap((e) => (e.type === "point" ? [e.point] : []));
+    const markup = renderToStaticMarkup(
+      <AppProvider
+        initialSession={{ screen: "benchmark" }}
+        initialBenchmark={{ ...initialBenchmarkState, status: "done", runConfig: config, points, progress: { completed: 2, total: 2, current: null }, elapsedMs: 10 }}
+      >
+        <AppShell />
+      </AppProvider>,
+    );
+    const text = visibleText(markup);
+    expect(text).toContain("Finished");
+    expect(text).toContain("BMSSP ÷ Dijkstra — operations");
+    expect(text).toContain("Where the work goes");
+    expect(text).toContain("Dijkstra (binary heap)");
+    // One table row per size, each marked correct (the header's own ✓ excluded).
+    const table = markup.slice(markup.lastIndexOf("<table"));
+    expect(table.match(/✓/g)?.length).toBe(2);
   });
 });

@@ -41,6 +41,17 @@ export const palette = {
 
   distanceUnknown: "#68758e",
   distanceKnown: "#8ceae2",
+
+  // Benchmark chart marks. Validated with the dataviz palette checker against
+  // the panel surface (#0f1a2e, dark, all pairs): lightness band, chroma and
+  // normal-vision separation pass; red↔aqua sits in the CVD 6–8 band, so the
+  // charts also carry direct end labels, a legend and a table view.
+  chartDijkstra: "#e66767",
+  chartBmssp: "#4d8dff",
+  chartBmsspFixed: "#199e70",
+  chartGrid: "rgba(150, 180, 255, 0.10)",
+  chartAxis: "#7d8ba6",
+  chartReference: "rgba(201, 213, 236, 0.45)",
 } as const;
 
 export type PaletteKey = keyof typeof palette;
