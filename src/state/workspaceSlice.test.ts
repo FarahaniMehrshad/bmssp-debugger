@@ -61,6 +61,29 @@ describe("workspaceReducer", () => {
     expect(next.algorithm).toEqual({ k: 5, t: base.algorithm.t });
     expect(next.document).toBe(base.document);
   });
+
+  it("imports a document and aligns generation n/m/source with it", () => {
+    const document = {
+      topology: { order: 5, source: 2, edges: [{ u: 2, v: 3, w: 1 }] },
+      positions: [
+        { x: 0, y: 0 },
+        { x: 1, y: 0 },
+        { x: 2, y: 0 },
+        { x: 3, y: 0 },
+        { x: 4, y: 0 },
+      ],
+    };
+    const next = workspaceReducer(base, {
+      type: "graph/import",
+      document,
+      algorithm: { k: 4 },
+    });
+    expect(next.document).toEqual(document);
+    expect(next.generation.order).toBe(5);
+    expect(next.generation.size).toBe(1);
+    expect(next.generation.source).toBe(2);
+    expect(next.algorithm.k).toBe(4);
+  });
 });
 
 describe("defaultEdgeWeight", () => {

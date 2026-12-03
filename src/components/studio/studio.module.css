@@ -4,8 +4,8 @@
   flex-direction: column;
   gap: 12px;
   min-height: 0;
-  overflow-y: auto;
-  overflow-x: hidden;
+  min-width: 0;
+  overflow: hidden;
   padding-right: 2px;
 }
 
@@ -50,6 +50,30 @@
   font-family: var(--font-mono);
 }
 
+.hint {
+  margin: 0 0 11px;
+  font-size: 11px;
+  line-height: 1.45;
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+}
+
+.hint code {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: #cfdcf5;
+}
+
+.fileInput {
+  display: none;
+}
+
+.importError {
+  margin: 10px 0 0;
+  font-size: 11px;
+  color: var(--verdict-bad, #e66767);
+}
+
 .buttonRow {
   display: flex;
   gap: 9px;
@@ -68,14 +92,19 @@
   line-height: 1.5;
 }
 
+.editPanel {
+  flex: 1 1 0;
+  min-height: 0;
+}
+
 .editorHead {
   flex: 0 0 auto;
   padding: 13px 15px 10px;
 }
 
 .weightList {
-  flex: 0 0 auto;
-  max-height: 230px;
+  flex: 1 1 0;
+  min-height: 0;
   overflow: auto;
   padding: 0 15px 14px;
 }

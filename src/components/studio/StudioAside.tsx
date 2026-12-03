@@ -4,6 +4,7 @@ import ui from "../ui/ui.module.css";
 import { EdgeWeightTable } from "./EdgeWeightTable";
 import { EditorTools } from "./EditorTools";
 import { GeneratorForm } from "./GeneratorForm";
+import { GraphFilePanel } from "./GraphFilePanel";
 import styles from "./studio.module.css";
 
 /** The graph studio side: generate an instance, then edit it by hand. */
@@ -13,8 +14,9 @@ export function StudioAside() {
   return (
     <aside className={styles.aside}>
       <GeneratorForm />
+      <GraphFilePanel />
 
-      <Panel>
+      <Panel className={styles.editPanel}>
         <div className={styles.editorHead}>
           <h2 className={styles.cardTitle}>Edit</h2>
           <EditorTools />

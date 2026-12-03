@@ -26,6 +26,8 @@ describe("<App />", () => {
     expect(markup).toContain("BMSSP Tracer");
     expect(markup).toContain("Graph studio");
     expect(markup).toContain("Generate");
+    expect(markup).toContain("Graph file");
+    expect(markup).toContain("Export JSON");
     expect(markup).toContain("Edge weights");
   });
 

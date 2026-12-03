@@ -37,7 +37,13 @@ export type WorkspaceAction =
   | { readonly type: "vertex/setSource"; readonly id: VertexId }
   | { readonly type: "edge/add"; readonly u: VertexId; readonly v: VertexId; readonly weight: number }
   | { readonly type: "edge/remove"; readonly index: number }
-  | { readonly type: "edge/setWeight"; readonly index: number; readonly weight: number };
+  | { readonly type: "edge/setWeight"; readonly index: number; readonly weight: number }
+  | {
+      readonly type: "graph/import";
+      readonly document: GraphDocument;
+      readonly generation?: Partial<GenerationParams>;
+      readonly algorithm?: Partial<BmsspParameters>;
+    };
 
 function buildDocument(generation: GenerationParams): GraphDocument {
   const topology = generateTopology(generation);
@@ -86,6 +92,18 @@ export function workspaceReducer(state: WorkspaceState, action: WorkspaceAction)
       return withDocument(state, removeEdgeAt(state.document, action.index));
     case "edge/setWeight":
       return withDocument(state, setEdgeWeight(state.document, action.index, action.weight));
+    case "graph/import": {
+      const { topology } = action.document;
+      const generation = {
+        ...state.generation,
+        ...action.generation,
+        order: topology.order,
+        size: topology.edges.length,
+        source: topology.source,
+      };
+      const algorithm = action.algorithm ? { ...state.algorithm, ...action.algorithm } : state.algorithm;
+      return { ...state, document: action.document, generation, algorithm };
+    }
     default:
       return state;
   }
