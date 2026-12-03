@@ -31,3 +31,11 @@ export const useTrace = (): Trace => required(useContext(TraceContext), "useTrac
 
 export const useDijkstraTrace = (): Trace =>
   required(useContext(DijkstraTraceContext), "useDijkstraTrace");
+
+/** BMSSP on the debugger screen, Dijkstra on its own — everywhere else BMSSP. */
+export function useActiveTrace(): Trace {
+  const { screen } = useSession();
+  const bmssp = useTrace();
+  const dijkstra = useDijkstraTrace();
+  return screen === "dijkstra" ? dijkstra : bmssp;
+}

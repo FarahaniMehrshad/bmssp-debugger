@@ -107,6 +107,29 @@ describe("session overrides", () => {
   });
 });
 
+describe("<AppShell /> on the Dijkstra screen", () => {
+  const markup = renderToStaticMarkup(
+    <AppProvider initialSession={{ screen: "dijkstra" }}>
+      <AppShell />
+    </AppProvider>,
+  );
+  const text = visibleText(markup);
+
+  it("renders the Dijkstra listing and heap inspector", () => {
+    expect(text).toContain("Baseline · binary-heap Dijkstra");
+    expect(text).toContain("function Dijkstra(s");
+    expect(text).toContain("Heap H");
+    expect(text).not.toContain("Structure D");
+    expect(text).not.toContain("FindPivots");
+  });
+
+  it("uses the same transport as the BMSSP debugger", () => {
+    expect(markup).toContain("Step into call");
+    expect(markup).toContain('aria-label="Step position"');
+    expect(markup.match(/aria-current="step"/g)).toHaveLength(1);
+  });
+});
+
 describe("<AppShell /> on the compare screen", () => {
   const render = (session: Parameters<typeof AppProvider>[0]["initialSession"]) =>
     renderToStaticMarkup(

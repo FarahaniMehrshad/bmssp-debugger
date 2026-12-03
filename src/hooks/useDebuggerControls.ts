@@ -2,7 +2,7 @@ import { useMemo } from "react";
 import { advance, stepInto, stepOut, stepOver, type Granularity } from "../core/trace/navigation";
 import type { InspectorTab } from "../state/sessionSlice";
 import type { AlgorithmName } from "../core/trace/types";
-import { useSession, useSessionDispatch, useTrace } from "./useAppState";
+import { useActiveTrace, useSession, useSessionDispatch } from "./useAppState";
 import { useCurrentStep } from "./useCurrentStep";
 
 export interface DebuggerControls {
@@ -25,7 +25,7 @@ export interface DebuggerControls {
  * `core/trace/navigation` and is unit tested without React.
  */
 export function useDebuggerControls(): DebuggerControls {
-  const trace = useTrace();
+  const trace = useActiveTrace();
   const dispatch = useSessionDispatch();
   const { granularity, playing } = useSession();
   const { index, lastIndex } = useCurrentStep();

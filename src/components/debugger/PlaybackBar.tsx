@@ -1,4 +1,4 @@
-import { useSession, useTrace } from "../../hooks/useAppState";
+import { useActiveTrace, useSession } from "../../hooks/useAppState";
 import { useCurrentStep } from "../../hooks/useCurrentStep";
 import { useDebuggerControls } from "../../hooks/useDebuggerControls";
 import type { Granularity } from "../../core/trace/navigation";
@@ -12,7 +12,7 @@ const GRANULARITY_TABS = [
 ] as const satisfies readonly { value: Granularity; label: string }[];
 
 export function PlaybackBar() {
-  const trace = useTrace();
+  const trace = useActiveTrace();
   const { playing, granularity } = useSession();
   const controls = useDebuggerControls();
   const { index, lastIndex } = useCurrentStep();

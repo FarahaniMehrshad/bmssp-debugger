@@ -115,5 +115,5 @@ export const LISTINGS: Record<AlgorithmName, Listing> = {
   },
 };
 
-/** The listings the BMSSP debugger tabs between (Dijkstra lives on the Compare screen). */
+/** The listings the BMSSP debugger tabs between (Dijkstra has its own screen). */
 export const ALGORITHM_ORDER: readonly AlgorithmName[] = ["BMSSP", "FindPivots", "BaseCase"];

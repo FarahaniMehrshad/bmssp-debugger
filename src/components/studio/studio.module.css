@@ -127,6 +127,9 @@
 
 .runFooter {
   flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
   padding: 11px 15px;
   border-top: 1px solid var(--panel-border-soft);
 }

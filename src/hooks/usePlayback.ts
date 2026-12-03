@@ -17,7 +17,7 @@ export function usePlayback(): void {
   const { index, lastIndex } = useCurrentStep();
 
   useEffect(() => {
-    if (!playing || screen !== "debugger") return;
+    if (!playing || (screen !== "debugger" && screen !== "dijkstra")) return;
     if (index >= lastIndex) {
       dispatch({ type: "playback/set", playing: false });
       return;

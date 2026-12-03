@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import { stepAt } from "../core/trace/navigation";
 import type { TraceStep } from "../core/trace/types";
-import { useSession, useTrace } from "./useAppState";
+import { useActiveTrace, useSession } from "./useAppState";
 
 export interface CurrentStep {
   readonly step: TraceStep | null;
@@ -17,7 +17,7 @@ export interface CurrentStep {
  * at the end" instead of an out-of-range read.
  */
 export function useCurrentStep(): CurrentStep {
-  const trace = useTrace();
+  const trace = useActiveTrace();
   const { stepIndex } = useSession();
   return useMemo(() => {
     const lastIndex = Math.max(0, trace.steps.length - 1);

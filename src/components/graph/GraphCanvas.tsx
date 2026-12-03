@@ -42,7 +42,8 @@ export function GraphCanvas({ replay }: GraphCanvasProps) {
   const interaction = useGraphInteraction();
 
   const step = replay ? replay.step : current.step;
-  const debugging = replay !== undefined || session.screen === "debugger";
+  const debugging =
+    replay !== undefined || session.screen === "debugger" || session.screen === "dijkstra";
   const highlights = useMemo(
     () => computeHighlights(debugging ? step : null),
     [debugging, step],

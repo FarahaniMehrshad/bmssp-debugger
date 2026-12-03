@@ -30,6 +30,13 @@ export function StudioAside() {
           >
             Open debugger
           </button>
+          <button
+            type="button"
+            className={[ui.action, styles.runButton].join(" ")}
+            onClick={() => dispatch({ type: "screen/set", screen: "dijkstra" })}
+          >
+            Open Dijkstra trace
+          </button>
         </div>
       </Panel>
     </aside>

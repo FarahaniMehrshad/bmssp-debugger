@@ -1,6 +1,7 @@
 import { BenchmarkScreen } from "../benchmark/BenchmarkScreen";
 import { ComparePlaybackBar } from "../compare/ComparePlaybackBar";
 import { CompareScreen } from "../compare/CompareScreen";
+import { DijkstraAside } from "../dijkstra/DijkstraAside";
 import { PlaybackBar } from "../debugger/PlaybackBar";
 import { DebuggerAside } from "../debugger/DebuggerAside";
 import { GraphCanvas } from "../graph/GraphCanvas";
@@ -13,10 +14,10 @@ import styles from "./layout.module.css";
 
 /**
  * Screens over one instance: the studio builds it, the debugger replays the
- * BMSSP trace of it, Compare replays Dijkstra and BMSSP side by side, and
- * Benchmark measures both across graph sizes. The
- * studio and debugger share one canvas because the graph is the same object —
- * only the decoration changes; Compare draws it twice.
+ * BMSSP trace of it, Dijkstra replays the binary-heap baseline on the same
+ * graph, Compare lines both up side by side, and Benchmark measures both
+ * across graph sizes. Studio, debugger, and Dijkstra share one canvas — only
+ * the decoration changes; Compare draws it twice.
  */
 export function AppShell() {
   const { screen } = useSession();
@@ -34,11 +35,17 @@ export function AppShell() {
         ) : (
           <>
             <GraphCanvas />
-            {screen === "studio" ? <StudioAside /> : <DebuggerAside />}
+            {screen === "studio" ? (
+              <StudioAside />
+            ) : screen === "dijkstra" ? (
+              <DijkstraAside />
+            ) : (
+              <DebuggerAside />
+            )}
           </>
         )}
       </main>
-      {screen === "debugger" && <PlaybackBar />}
+      {(screen === "debugger" || screen === "dijkstra") && <PlaybackBar />}
       {screen === "compare" && <ComparePlaybackBar />}
     </div>
   );
