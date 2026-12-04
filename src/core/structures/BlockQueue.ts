@@ -154,9 +154,9 @@ export class BlockQueue implements BoundedBatchQueue<number>, Snapshotable<Block
   }
 
   snapshot(): BlockSnapshot {
-    // Sorted copies for the inspector only; never charged, never on the hot path.
+    // Storage order. Sorting here would hide the fact that a block is unsorted.
     const copy = (items: readonly Entry[]): KeyedValue<number>[] =>
-      [...items].sort((a, b) => compareKeys(a.rank, b.rank)).map((e) => ({ key: e.key, value: e.rank.dist }));
+      items.map((e) => ({ key: e.key, value: e.rank.dist }));
     const inserted = this.d1.filter((b) => b.items.length > 0);
     return {
       capacity: this.capacity,

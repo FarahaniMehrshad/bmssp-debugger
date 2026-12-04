@@ -30,7 +30,26 @@ describe("graph io", () => {
     expect(imported.document.topology).toEqual(workspace.document.topology);
     expect(imported.document.positions).toEqual(workspace.document.positions);
     expect(imported.generation?.seed).toBe(workspace.generation.seed);
-    expect(imported.algorithm).toEqual(workspace.algorithm);
+    expect(imported.algorithm).toEqual({ ...workspace.algorithm, l: null });
+    expect(text).not.toContain('"l"');
+  });
+
+  it("round-trips a fixed top level and treats a missing l as automatic", () => {
+    const workspace = createInitialWorkspace();
+    const fixed = documentToJson(workspace.document, {
+      generation: workspace.generation,
+      algorithm: { ...workspace.algorithm, l: 2 },
+    });
+    expect(parseGraphJson(fixed).algorithm?.l).toBe(2);
+
+    const automatic = documentToJson(workspace.document, {
+      generation: workspace.generation,
+      algorithm: { ...workspace.algorithm, l: null },
+    });
+    expect(parseGraphJson(automatic).algorithm?.l).toBeNull();
+    expect(() =>
+      parseGraphJson(automatic.replace('"t": 2', '"t": 2, "l": 0')),
+    ).toThrow("bad algorithm.l");
   });
 
   it("re-layouts when positions are omitted from the file", () => {

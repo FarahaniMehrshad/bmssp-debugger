@@ -1,4 +1,5 @@
 import { useId } from "react";
+import { resolveTopLevel, topLevelFor } from "../../core/algorithm/ExecutionContext";
 import { useWorkspace, useWorkspaceDispatch } from "../../hooks/useAppState";
 import { NumberField } from "../ui/NumberField";
 import { Panel } from "../ui/Panel";
@@ -7,9 +8,13 @@ import styles from "./studio.module.css";
 
 /** Parameters of the random instance, plus the algorithm's k and t. */
 export function GeneratorForm() {
-  const { generation, algorithm } = useWorkspace();
+  const { generation, algorithm, document } = useWorkspace();
   const dispatch = useWorkspaceDispatch();
   const sliderId = useId();
+  const levelId = useId();
+  const automaticLevel = algorithm.l == null;
+  const computedLevel = topLevelFor(document.topology.order, algorithm.t);
+  const level = resolveTopLevel(document.topology.order, algorithm);
 
   const patch = (key: keyof typeof generation) => (value: number) =>
     dispatch({ type: "generation/patch", patch: { [key]: value } });
@@ -19,8 +24,8 @@ export function GeneratorForm() {
       <h2 className={styles.cardTitle}>Generate</h2>
 
       <div className={styles.grid2}>
-        <NumberField label="Vertices n" min={3} max={60} value={generation.order} onChange={patch("order")} />
-        <NumberField label="Edges m" min={2} max={400} value={generation.size} onChange={patch("size")} />
+        <NumberField label="Vertices n" min={1} value={generation.order} onChange={patch("order")} />
+        <NumberField label="Edges m" min={1} value={generation.size} onChange={patch("size")} />
         <NumberField label="Weight min" min={0} max={99} value={generation.weightMin} onChange={patch("weightMin")} />
         <NumberField label="Weight max" min={1} max={99} value={generation.weightMax} onChange={patch("weightMax")} />
       </div>
@@ -61,6 +66,31 @@ export function GeneratorForm() {
           value={algorithm.t}
           onChange={(t) => dispatch({ type: "algorithm/patch", patch: { t } })}
         />
+      </div>
+
+      <div className={styles.levelRow}>
+        <NumberField
+          label="L"
+          min={1}
+          max={16}
+          value={level}
+          disabled={automaticLevel}
+          onChange={(l) => dispatch({ type: "algorithm/patch", patch: { l } })}
+        />
+        <label className={styles.check} htmlFor={levelId}>
+          <input
+            id={levelId}
+            type="checkbox"
+            checked={automaticLevel}
+            onChange={(event) =>
+              dispatch({
+                type: "algorithm/patch",
+                patch: { l: event.target.checked ? null : computedLevel },
+              })
+            }
+          />
+          <span>automatic ⌈log₂ n / t⌉</span>
+        </label>
       </div>
 
       <div className={styles.buttonRow}>

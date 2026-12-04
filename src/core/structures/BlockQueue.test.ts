@@ -85,6 +85,13 @@ describe("BlockQueue", () => {
     expect(dists(queue.pull().items)).toEqual([10, 20]);
   });
 
+  it("shows a block in storage order, not rank order", () => {
+    const queue = new BlockQueue(4, B100);
+    queue.insert(1, rank(30, 1));
+    queue.insert(2, rank(10, 2));
+    expect(queue.snapshot().inserted[0]?.items.map((item) => item.key)).toEqual([1, 2]);
+  });
+
   it("places batch-prepended keys ahead of inserted ones", () => {
     const queue = new BlockQueue(3, B100);
     queue.insert(1, rank(50, 1));

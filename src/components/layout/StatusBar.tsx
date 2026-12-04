@@ -1,3 +1,4 @@
+import { resolveTopLevel } from "../../core/algorithm/ExecutionContext";
 import { useTrace, useWorkspace } from "../../hooks/useAppState";
 import styles from "./layout.module.css";
 
@@ -17,6 +18,7 @@ export function StatusBar() {
     { label: "m", value: document.topology.edges.length },
     { label: "k", value: algorithm.k },
     { label: "t", value: algorithm.t },
+    { label: "L", value: resolveTopLevel(document.topology.order, algorithm) },
     { label: "steps", value: trace.steps.length },
   ];
 

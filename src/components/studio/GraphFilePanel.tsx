@@ -47,7 +47,7 @@ export function GraphFilePanel() {
     <Panel className={styles.card}>
       <h2 className={styles.cardTitle}>Graph file</h2>
       <p className={styles.hint}>
-        Save the current vertices, edges, layout, and generator parameters as{" "}
+        Save the current vertices, edges, layout, generator parameters, and k, t, L as{" "}
         <code>bmssp-tracer/graph@1</code>, or load a file exported earlier.
       </p>
       <input

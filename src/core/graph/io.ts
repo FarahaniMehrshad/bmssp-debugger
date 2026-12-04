@@ -29,7 +29,7 @@ export function documentToJson(
     topology: document.topology,
     positions: document.positions,
     ...(extras?.generation ? { generation: extras.generation } : {}),
-    ...(extras?.algorithm ? { algorithm: extras.algorithm } : {}),
+    ...(extras?.algorithm ? { algorithm: algorithmForFile(extras.algorithm) } : {}),
   };
   return JSON.stringify(payload, null, 2) + "\n";
 }
@@ -147,6 +147,14 @@ function readGenerationPatch(raw: unknown): Partial<GenerationParams> {
   return out;
 }
 
+/** Automatic L is omitted. A number is the caller's fixed top level. */
+function algorithmForFile(algorithm: BmsspParameters): BmsspParameters {
+  if (algorithm.l == null) return { k: algorithm.k, t: algorithm.t };
+  return algorithm;
+}
+
+const MAX_TOP_LEVEL = 16;
+
 function readAlgorithmPatch(raw: unknown): Partial<BmsspParameters> {
   if (typeof raw !== "object" || raw === null) throw new Error("bad algorithm block");
   const a = raw as Partial<BmsspParameters>;
@@ -159,5 +167,14 @@ function readAlgorithmPatch(raw: unknown): Partial<BmsspParameters> {
     if (typeof a.t !== "number" || !Number.isInteger(a.t) || a.t < 1) throw new Error("bad algorithm.t");
     out.t = a.t;
   }
+  out.l = readTopLevel(a.l);
   return out;
+}
+
+function readTopLevel(value: unknown): number | null {
+  if (value === undefined || value === null) return null;
+  if (typeof value !== "number" || !Number.isInteger(value) || value < 1 || value > MAX_TOP_LEVEL) {
+    throw new Error("bad algorithm.l");
+  }
+  return value;
 }

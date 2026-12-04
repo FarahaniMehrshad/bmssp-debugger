@@ -10,7 +10,7 @@ import { bmssp } from "./bmssp";
 import {
   createStructureFactory,
   DEFAULT_BMSSP_PARAMETERS,
-  topLevelFor,
+  resolveTopLevel,
   type BmsspParameters,
   type ExecutionContext,
   type StructureFactory,
@@ -42,10 +42,10 @@ interface Procedure {
 }
 
 const BMSSP_PROCEDURE: Procedure = {
-  topLevel: (topology, params) => topLevelFor(topology.order, params.t),
+  topLevel: (topology, params) => resolveTopLevel(topology.order, params),
   run: (ctx) => {
     const { topology, params } = ctx;
-    bmssp(ctx, topLevelFor(topology.order, params.t), INFINITE_KEY, new Set([topology.source]));
+    bmssp(ctx, resolveTopLevel(topology.order, params), INFINITE_KEY, new Set([topology.source]));
   },
 };
 

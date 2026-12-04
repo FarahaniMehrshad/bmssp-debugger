@@ -4,7 +4,7 @@ import { dijkstra } from "../graph/dijkstra";
 import { generateTopology, DEFAULT_GENERATION_PARAMS } from "../graph/generate";
 import { DISCONNECTED_GRAPH, TRACE_NOTE_DISTANCES, TRACE_NOTE_GRAPH } from "../testing/fixtures";
 import { runTrace, solve } from "./runTrace";
-import { topLevelFor } from "./ExecutionContext";
+import { resolveTopLevel, topLevelFor } from "./ExecutionContext";
 
 describe("runTrace", () => {
   it("reproduces the hand-verified 8-vertex trace note distances (k=2, t=1)", () => {
@@ -16,6 +16,13 @@ describe("runTrace", () => {
     // recursion actually branches instead of collapsing into one level.
     expect(trace.params.topLevel).toBe(3);
     expect(trace.frames[0]?.args.level).toBe(3);
+  });
+
+  it("starts BMSSP at a caller-supplied level", () => {
+    const trace = runTrace(TRACE_NOTE_GRAPH, { params: { k: 2, t: 1, l: 4 } });
+    expect(trace.correct).toBe(true);
+    expect(trace.params.topLevel).toBe(4);
+    expect(trace.frames[0]?.args.level).toBe(4);
   });
 
   it("exercises every procedure on that instance", () => {
@@ -124,5 +131,11 @@ describe("topLevelFor", () => {
     expect(topLevelFor(2, 1)).toBe(1);
     expect(topLevelFor(8, 1)).toBe(3);
     expect(topLevelFor(16, 2)).toBe(2);
+  });
+
+  it("uses a caller-supplied L and otherwise the formula", () => {
+    expect(resolveTopLevel(16, { t: 2 })).toBe(2);
+    expect(resolveTopLevel(16, { t: 2, l: null })).toBe(2);
+    expect(resolveTopLevel(16, { t: 2, l: 5 })).toBe(5);
   });
 });

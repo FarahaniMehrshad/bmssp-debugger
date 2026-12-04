@@ -83,6 +83,17 @@ describe("workspaceReducer", () => {
     expect(next.generation.size).toBe(1);
     expect(next.generation.source).toBe(2);
     expect(next.algorithm.k).toBe(4);
+    expect(next.algorithm.l).toBeUndefined();
+  });
+
+  it("clears a custom L when an imported algorithm block leaves it automatic", () => {
+    const custom = workspaceReducer(base, { type: "algorithm/patch", patch: { l: 4 } });
+    const next = workspaceReducer(custom, {
+      type: "graph/import",
+      document: custom.document,
+      algorithm: { k: custom.algorithm.k, t: custom.algorithm.t, l: null },
+    });
+    expect(next.algorithm.l).toBeNull();
   });
 });
 
