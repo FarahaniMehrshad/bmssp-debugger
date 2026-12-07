@@ -2,6 +2,7 @@ import {
   useCallback,
   useEffect,
   useRef,
+  useState,
   type MouseEvent as ReactMouseEvent,
   type PointerEvent as ReactPointerEvent,
   type RefObject,
@@ -17,6 +18,8 @@ import {
 
 export interface GraphInteraction {
   readonly svgRef: RefObject<SVGSVGElement | null>;
+  /** A vertex is being dragged: the canvas holds its view box still meanwhile. */
+  readonly dragging: boolean;
   readonly onPointerMove: (event: ReactPointerEvent<SVGSVGElement>) => void;
   readonly onPointerDown: (event: ReactPointerEvent<SVGSVGElement>) => void;
   readonly onPointerUp: () => void;
@@ -41,6 +44,7 @@ interface PanOrigin {
 export function useGraphInteraction(): GraphInteraction {
   const svgRef = useRef<SVGSVGElement | null>(null);
   const draggingRef = useRef<VertexId | null>(null);
+  const [dragging, setDragging] = useState(false);
   const panRef = useRef<PanOrigin | null>(null);
 
   const workspace = useWorkspace();
@@ -129,6 +133,7 @@ export function useGraphInteraction(): GraphInteraction {
   );
 
   const onPointerUp = useCallback(() => {
+    if (draggingRef.current !== null) setDragging(false);
     draggingRef.current = null;
     panRef.current = null;
   }, []);
@@ -139,6 +144,7 @@ export function useGraphInteraction(): GraphInteraction {
       event.stopPropagation();
       panRef.current = null;
       draggingRef.current = id;
+      setDragging(true);
     },
     [editable, session.tool],
   );
@@ -197,6 +203,7 @@ export function useGraphInteraction(): GraphInteraction {
 
   return {
     svgRef,
+    dragging,
     onPointerMove,
     onPointerDown,
     onPointerUp,

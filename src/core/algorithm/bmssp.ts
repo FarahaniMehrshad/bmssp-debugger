@@ -256,7 +256,11 @@ export function bmssp(
   const boundPrime = exhausted ? bound : minKey(boundPrimeI, bound);
   ops.scan += witnesses.size;
   const harvested = [...witnesses].filter((v) => keyLess(labels.keyOf(v), boundPrime));
+  // Most witnesses below B′ are usually in U already, via some recursive call;
+  // the note counts only the ones line 22 actually adds.
+  const sizeBefore = complete.size;
   for (const v of harvested) complete.add(v);
+  const added = complete.size - sizeBefore;
   labels.settleAll(complete);
   frame.locals["B′"] = formatKey(boundPrime);
   frame.locals.U = complete;
@@ -264,7 +268,7 @@ export function bmssp(
   tracer.emit(
     22,
     { sets: { U: complete, W: witnesses } },
-    `${exhausted ? "successful" : "partial"} execution · B′ = ${formatKey(boundPrime)} · |U| = ${complete.size} (+${harvested.length} from W)`,
+    `${exhausted ? "successful" : "partial"} execution · B′ = ${formatKey(boundPrime)} · |U| = ${complete.size} (+${added} new from W)`,
   );
   tracer.close(
     frame,

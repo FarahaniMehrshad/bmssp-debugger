@@ -1,10 +1,15 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import App from "./App";
+import { StructurePanel } from "./components/calltrace/StructurePanel";
 import { AppShell } from "./components/layout/AppShell";
+import { runTrace } from "./core/algorithm/runTrace";
 import { DEFAULT_SWEEP_CONFIG, runSweep, type SweepPoint } from "./core/bench/sweep";
+import { TRACE_NOTE_GRAPH } from "./core/testing/fixtures";
 import { AppProvider } from "./state/AppProvider";
 import { initialBenchmarkState } from "./state/benchmarkSlice";
+import { buildCallTimeline } from "./view/callTraceView";
+import { structurePairs } from "./view/structureSnapshots";
 
 /**
  * Smoke tests over the whole tree. These catch the wiring mistakes a refactor
@@ -129,6 +134,89 @@ describe("<AppShell /> on the Dijkstra screen", () => {
     expect(markup).toContain("Step into call");
     expect(markup).toContain('aria-label="Step position"');
     expect(markup.match(/aria-current="step"/g)).toHaveLength(1);
+  });
+});
+
+describe("<AppShell /> on the trace screen, showing BMSSP", () => {
+  const markup = renderToStaticMarkup(
+    <AppProvider initialSession={{ screen: "trace" }}>
+      <AppShell />
+    </AppProvider>,
+  );
+  const text = visibleText(markup);
+
+  it("draws the flame chart rows, legend and the top-level bar", () => {
+    expect(text).toContain("Call timeline");
+    for (const label of ["l=3", "l=0", "base", "all"]) expect(text).toContain(label);
+    for (const label of ["BMSSP", "FindPivots", "BaseCase", "while loop", "partial"]) {
+      expect(text).toContain(label);
+    }
+    expect(text).toMatch(/BMSSP\(l=\d+, B=∞, \|S\|=1\) → B′=/);
+    expect(markup).toContain('role="treeitem"');
+  });
+
+  it("offers the LLM export with its detail levels", () => {
+    expect(text).toContain("Export for LLM");
+    expect(text).toMatch(/Operations \(\d+ steps\)/);
+    expect(text).toMatch(/Every line \(\d+ steps\)/);
+  });
+
+  it("shows the selected call's graph and data structures before and after", () => {
+    expect(text).toContain("Before call");
+    expect(text).toContain("After return");
+    expect(text).toContain("Data structures");
+    // Step 0 is the root's first line: no D exists yet.
+    expect(text).toContain("no D or heap in scope for this bar");
+  });
+
+  it("lists a BaseCase's enclosing D and its own heap, each before and after", () => {
+    const trace = runTrace(TRACE_NOTE_GRAPH, { params: { k: 2, t: 1 } });
+    const call = buildCallTimeline(trace).calls.find(
+      (c) => c.kind === "frame" && trace.frames[c.frameId]?.algorithm === "BaseCase",
+    );
+    const panel = visibleText(renderToStaticMarkup(<StructurePanel pairs={structurePairs(trace, call ?? null)} />));
+    // An l=0 call keeps no D, so the D in scope is its l=1 ancestor's.
+    expect(panel).toMatch(/D of BMSSP#\d+ \(l=1\)enclosing/);
+    expect(panel).toMatch(/H of BaseCase#\d+this call's own/);
+    expect(panel.match(/Befores\d+ · /g)).toHaveLength(2);
+    expect(panel.match(/Afters\d+ · \w+ L\d+\+\d+ −\d+/g)).toHaveLength(2);
+    expect(text).toContain("Open in debugger");
+    expect(markup.match(/<svg/g)?.length ?? 0).toBeGreaterThanOrEqual(3);
+  });
+
+  it("keeps the playback bar off the screen", () => {
+    expect(text).not.toContain("Step into call");
+  });
+
+  it("is one header tab, with a BMSSP / Dijkstra switch set to BMSSP", () => {
+    expect(markup).toMatch(/aria-selected="true"[^>]*>Trace</);
+    expect(markup).not.toContain(">Call trace<");
+    expect(markup).not.toContain(">Dijkstra trace<");
+    expect(markup).toContain('aria-label="Traced algorithm"');
+    expect(markup).toMatch(/aria-selected="true"[^>]*>BMSSP</);
+    expect(markup).toMatch(/aria-selected="false"[^>]*>Dijkstra</);
+  });
+});
+
+describe("<AppShell /> on the trace screen, switched to Dijkstra", () => {
+  const markup = renderToStaticMarkup(
+    <AppProvider initialSession={{ screen: "trace", traceAlgorithm: "Dijkstra" }}>
+      <AppShell />
+    </AppProvider>,
+  );
+  const text = visibleText(markup);
+
+  it("draws the run, iteration and edge rows with their legend", () => {
+    expect(markup).toMatch(/aria-selected="true"[^>]*>Dijkstra</);
+    expect(text).not.toContain("Call timeline");
+    expect(text).toContain("Dijkstra timeline");
+    for (const label of ["run", "iter", "edge", "ExtractMin iteration", "edge → DecreaseKey"]) {
+      expect(text).toContain(label);
+    }
+    expect(text).toMatch(/Dijkstra\(s=A\) → \d+ settled/);
+    expect(text).toContain("Before");
+    expect(text).toContain("Open in debugger");
+    expect(text).not.toContain("Step into call");
   });
 });
 

@@ -4,7 +4,9 @@ import type { Granularity } from "../core/trace/navigation";
 import type { AlgorithmName } from "../core/trace/types";
 import { clamp } from "../core/util/format";
 
-export type Screen = "studio" | "debugger" | "dijkstra" | "compare" | "benchmark";
+export type Screen = "studio" | "debugger" | "trace" | "dijkstra" | "compare" | "benchmark";
+/** Which run the Trace screen lays out. */
+export type TraceAlgorithm = "BMSSP" | "Dijkstra";
 export type EditorTool = "move" | "vertex" | "edge" | "delete" | "source";
 export type InspectorTab = "variables" | "queue" | "heap" | "stack";
 
@@ -35,6 +37,7 @@ export interface SessionState {
   readonly syncMode: SyncMode;
   /** Position on the Compare screen's shared scrubber. */
   readonly comparePosition: number;
+  readonly traceAlgorithm: TraceAlgorithm;
 }
 
 export const initialSessionState: SessionState = {
@@ -49,6 +52,7 @@ export const initialSessionState: SessionState = {
   viewport: IDENTITY_VIEWPORT,
   syncMode: "settled",
   comparePosition: 0,
+  traceAlgorithm: "BMSSP",
 };
 
 export type SessionAction =
@@ -64,6 +68,8 @@ export type SessionAction =
   | { readonly type: "viewport/pan"; readonly x: number; readonly y: number }
   | { readonly type: "viewport/reset" }
   | { readonly type: "compare/goto"; readonly position: number }
+  /** Switches the Trace screen's run; the step index belongs to the old run, so it starts over. */
+  | { readonly type: "trace/algorithm"; readonly algorithm: TraceAlgorithm }
   /** `position` re-anchors the scrubber in the new mode so the reader keeps their place. */
   | { readonly type: "compare/sync"; readonly mode: SyncMode; readonly position: number };
 
@@ -93,6 +99,10 @@ export function sessionReducer(state: SessionState, action: SessionAction): Sess
       return { ...state, viewport: { ...state.viewport, x: action.x, y: action.y } };
     case "viewport/reset":
       return { ...state, viewport: IDENTITY_VIEWPORT };
+    case "trace/algorithm":
+      return action.algorithm === state.traceAlgorithm
+        ? state
+        : { ...state, traceAlgorithm: action.algorithm, stepIndex: 0, playing: false };
     case "compare/goto":
       // Clamped against the alignment by `useComparison`, like `stepIndex`.
       return { ...state, comparePosition: Math.max(0, action.position) };

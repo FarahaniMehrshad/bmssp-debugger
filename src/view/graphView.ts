@@ -1,10 +1,21 @@
+import {
+  CHARACTER_WIDTH,
+  CHIP_HEIGHT,
+  HALO_RADIUS,
+  SOURCE_HALO_RADIUS,
+  chipWidth,
+  drawingBounds,
+  edgeCurve,
+  placeEdgeLabels,
+  reciprocalKeys,
+} from "../core/graph/geometry";
 import { vertexLabel } from "../core/graph/labels";
 import type { GraphDocument, VertexId } from "../core/graph/types";
 import { formatNumber } from "../core/util/format";
 import { palette } from "../styles/palette";
 import type { Highlights } from "./highlights";
 
-export const VERTEX_RADIUS = 17;
+export { VERTEX_RADIUS } from "../core/graph/geometry";
 
 export interface EdgeView {
   readonly index: number;
@@ -44,11 +55,11 @@ export interface VertexView {
   readonly distanceLabelFill: string;
 }
 
-const CHARACTER_WIDTH = 6.6;
-
 /**
  * Curves each edge away from the straight line so that a 2-cycle draws as two
- * distinct arcs rather than one overlapping segment.
+ * distinct arcs rather than one overlapping segment. The curve and the chip
+ * position come from `core/graph/geometry`, the same code the layout checks
+ * its drawings against.
  */
 export function buildEdgeViews(
   document: GraphDocument,
@@ -56,24 +67,16 @@ export function buildEdgeViews(
   predecessors: readonly number[] | null,
 ): EdgeView[] {
   const { edges } = document.topology;
-  const reciprocal = new Set(edges.map((e) => `${e.u}:${e.v}`));
+  const reciprocal = reciprocalKeys(document.topology);
+  const labels = placeEdgeLabels(document.topology, document.positions);
   const views: EdgeView[] = [];
 
   edges.forEach((edge, index) => {
     const from = document.positions[edge.u];
     const to = document.positions[edge.v];
-    if (!from || !to) return;
-
-    const dx = to.x - from.x;
-    const dy = to.y - from.y;
-    const length = Math.hypot(dx, dy) || 1;
-    const bend = reciprocal.has(`${edge.v}:${edge.u}`) ? 26 : 11;
-    const midX = (from.x + to.x) / 2 - (dy / length) * bend;
-    const midY = (from.y + to.y) / 2 + (dx / length) * bend;
-    const startX = from.x + (dx / length) * 18;
-    const startY = from.y + (dy / length) * 18;
-    const endX = to.x - (dx / length) * 20;
-    const endY = to.y - (dy / length) * 20;
+    const label = labels[index];
+    if (!from || !to || !label) return;
+    const { start, control, end } = edgeCurve(from, to, reciprocal.has(`${edge.v}:${edge.u}`));
 
     const isActive = index === highlights.activeEdge;
     const isForest = highlights.forest.has(index);
@@ -98,22 +101,23 @@ export function buildEdgeViews(
       marker = "url(#arrow-active)";
     }
 
-    const weight = String(edge.w);
-    const chipWidth = weight.length * CHARACTER_WIDTH + 8;
+    const weight = label.weight;
+    const width = chipWidth(weight);
+    const { x: labelX, y: labelY } = label.center;
 
     views.push({
       index,
-      path: `M ${startX.toFixed(1)} ${startY.toFixed(1)} Q ${midX.toFixed(1)} ${midY.toFixed(1)} ${endX.toFixed(1)} ${endY.toFixed(1)}`,
+      path: `M ${start.x.toFixed(1)} ${start.y.toFixed(1)} Q ${control.x.toFixed(1)} ${control.y.toFixed(1)} ${end.x.toFixed(1)} ${end.y.toFixed(1)}`,
       stroke,
       strokeWidth,
       marker,
       animated: isActive,
       weight,
-      labelX: midX,
-      labelY: midY + 4,
-      chipX: midX - chipWidth / 2,
-      chipY: midY - 7,
-      chipWidth,
+      labelX,
+      labelY: labelY + 4,
+      chipX: labelX - width / 2,
+      chipY: labelY - CHIP_HEIGHT / 2,
+      chipWidth: width,
       chipFill: isActive ? "rgba(58,40,8,.95)" : "rgba(9,14,25,.88)",
       chipStroke: isActive ? "rgba(255,194,77,.55)" : "rgba(120,145,190,.20)",
       labelFill: isActive ? palette.edgeLabelActive : palette.edgeLabel,
@@ -190,7 +194,7 @@ export function buildVertexViews(
       strokeWidth,
       labelFill,
       label: vertexLabel(id),
-      haloRadius: isSource ? 24 : 22,
+      haloRadius: isSource ? SOURCE_HALO_RADIUS : HALO_RADIUS,
       ringColor: pulsing
         ? palette.active
         : selectedForEdge === id
@@ -208,4 +212,24 @@ export function buildVertexViews(
       distanceLabelFill: unknown ? palette.distanceUnknown : palette.distanceKnown,
     };
   });
+}
+
+/** The canvas frame every layout aims for, in graph units. */
+export const BASE_VIEWBOX = { x: 0, y: 0, width: 1000, height: 700 } as const;
+const VIEWBOX_MARGIN = 16;
+
+/**
+ * The SVG view box: the base frame, widened to take in everything drawn when
+ * a graph needs more room than the frame (the layout never shrinks vertices
+ * or chips to fit, since that is what makes weights unreadable).
+ */
+export function canvasViewBox(document: GraphDocument): string {
+  const bounds = drawingBounds(document.topology, document.positions);
+  const { x, y, width, height } = BASE_VIEWBOX;
+  if (!bounds) return `${x} ${y} ${width} ${height}`;
+  const x0 = Math.floor(Math.min(x, bounds.x0 - VIEWBOX_MARGIN));
+  const y0 = Math.floor(Math.min(y, bounds.y0 - VIEWBOX_MARGIN));
+  const x1 = Math.ceil(Math.max(x + width, bounds.x1 + VIEWBOX_MARGIN));
+  const y1 = Math.ceil(Math.max(y + height, bounds.y1 + VIEWBOX_MARGIN));
+  return `${x0} ${y0} ${x1 - x0} ${y1 - y0}`;
 }
