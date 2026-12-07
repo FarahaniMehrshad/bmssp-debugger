@@ -5,7 +5,8 @@ import { TRACE_NOTE_GRAPH } from "../core/testing/fixtures";
 import type { GraphDocument } from "../core/graph/types";
 import { buildCallStackRows } from "./callStackView";
 import { buildCodeLines } from "./codeView";
-import { buildEdgeViews, buildVertexViews } from "./graphView";
+import { buildEdgeViews, buildVertexViews, canvasViewBox } from "./graphView";
+import { placeEdgeLabels } from "../core/graph/geometry";
 import { computeHighlights, NO_HIGHLIGHTS } from "./highlights";
 import { buildHeapRows, buildInsertedBlocks, buildPrependedBlocks } from "./structureView";
 import { buildVariableRows, formatLocal, resolveSymbol } from "./valueFormat";
@@ -47,10 +48,31 @@ describe("buildEdgeViews", () => {
     expect(views.every((v) => /^M [\d.-]+ [\d.-]+ Q/.test(v.path))).toBe(true);
   });
 
+  it("puts each weight chip where the layout keeps room for it", () => {
+    const labels = placeEdgeLabels(document.topology, document.positions);
+    views.forEach((view, i) => {
+      expect(view.labelX).toBeCloseTo(labels[i].center.x);
+      expect(view.chipY + 7).toBeCloseTo(labels[i].center.y);
+    });
+  });
+
   it("marks the active edge and animates it", () => {
     const active = buildEdgeViews(document, { ...NO_HIGHLIGHTS, activeEdge: 2 }, null);
     expect(active[2]?.animated).toBe(true);
     expect(active[1]?.animated).toBe(false);
+  });
+});
+
+describe("canvasViewBox", () => {
+  const topology = { order: 2, source: 0, edges: [{ u: 0, v: 1, w: 4 }] };
+
+  it("is the base frame for a drawing that fits, and widens for one that does not", () => {
+    expect(canvasViewBox({ topology, positions: [{ x: 200, y: 300 }, { x: 600, y: 300 }] })).toBe("0 0 1000 700");
+    const [x, y, width, height] = canvasViewBox({ topology, positions: [{ x: 200, y: 300 }, { x: 1800, y: 300 }] })
+      .split(" ")
+      .map(Number);
+    expect([x, y, height]).toEqual([0, 0, 700]);
+    expect(width).toBeGreaterThan(1800);
   });
 });
 

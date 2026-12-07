@@ -1,19 +1,17 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import type { TraceStep } from "../../core/trace/types";
 import { useCurrentStep } from "../../hooks/useCurrentStep";
 import { useGraphInteraction } from "../../hooks/useGraphInteraction";
 import { useSession, useWorkspace } from "../../hooks/useAppState";
-import { buildEdgeViews, buildVertexViews } from "../../view/graphView";
+import { buildEdgeViews, buildVertexViews, canvasViewBox } from "../../view/graphView";
 import { computeHighlights } from "../../view/highlights";
 import { Panel, PanelHeader, PanelTitle } from "../ui/Panel";
 import { ArrowMarkers } from "./ArrowMarkers";
-import { EdgeShape } from "./EdgeShape";
+import { EdgeChip, EdgeLine } from "./EdgeShape";
 import { GraphLegend } from "./GraphLegend";
 import { VertexShape } from "./VertexShape";
 import { ZoomControls } from "./ZoomControls";
 import styles from "./graph.module.css";
-
-const VIEWBOX = "0 0 1000 700";
 
 export interface GraphReplay {
   readonly step: TraceStep | null;
@@ -65,6 +63,12 @@ export function GraphCanvas({ replay }: GraphCanvasProps) {
     [workspace.document, highlights, debugging, step, session.pendingEdgeFrom],
   );
 
+  // Widen the frame for a graph that needs more room, but not mid-drag: the
+  // pointer maps through the view box, so moving it would move the vertex.
+  const fitted = useMemo(() => canvasViewBox(workspace.document), [workspace.document]);
+  const [viewBox, setViewBox] = useState(fitted);
+  if (!interaction.dragging && viewBox !== fitted) setViewBox(fitted);
+
   const { viewport } = session;
   const note = debugging ? (step?.note ?? "") : "";
 
@@ -92,7 +96,7 @@ export function GraphCanvas({ replay }: GraphCanvasProps) {
         <svg
           ref={interaction.svgRef}
           className={styles.svg}
-          viewBox={VIEWBOX}
+          viewBox={viewBox}
           preserveAspectRatio="xMidYMid meet"
           role="img"
           aria-label={`Directed graph with ${workspace.document.topology.order} vertices and ${workspace.document.topology.edges.length} edges`}
@@ -105,7 +109,10 @@ export function GraphCanvas({ replay }: GraphCanvasProps) {
           <ArrowMarkers />
           <g transform={`translate(${viewport.x} ${viewport.y}) scale(${viewport.scale})`}>
             {edgeViews.map((view) => (
-              <EdgeShape key={view.index} view={view} onSelect={interaction.onEdgeClick} />
+              <EdgeLine key={view.index} view={view} onSelect={interaction.onEdgeClick} />
+            ))}
+            {edgeViews.map((view) => (
+              <EdgeChip key={view.index} view={view} onSelect={interaction.onEdgeClick} />
             ))}
             {vertexViews.map((view) => (
               <VertexShape

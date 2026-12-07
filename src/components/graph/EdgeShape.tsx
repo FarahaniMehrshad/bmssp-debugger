@@ -7,8 +7,12 @@ interface EdgeShapeProps {
   readonly onSelect: (index: number) => void;
 }
 
-/** One curved arc plus its weight chip. The wide transparent path is the hit area. */
-export const EdgeShape = memo(function EdgeShape({ view, onSelect }: EdgeShapeProps) {
+/**
+ * One curved arc. The wide transparent path is the hit area. Its weight chip
+ * is a separate `EdgeChip`, drawn after every line, so no other edge can run
+ * over a weight.
+ */
+export const EdgeLine = memo(function EdgeLine({ view, onSelect }: EdgeShapeProps) {
   return (
     <g className={styles.edgeGroup} onClick={() => onSelect(view.index)}>
       <path d={view.path} fill="none" stroke="transparent" strokeWidth={12} />
@@ -20,6 +24,14 @@ export const EdgeShape = memo(function EdgeShape({ view, onSelect }: EdgeShapePr
         strokeWidth={view.strokeWidth}
         markerEnd={view.marker}
       />
+    </g>
+  );
+});
+
+/** The weight chip of one edge, at the spot the layout keeps clear for it. */
+export const EdgeChip = memo(function EdgeChip({ view, onSelect }: EdgeShapeProps) {
+  return (
+    <g className={styles.edgeGroup} onClick={() => onSelect(view.index)}>
       <rect
         x={view.chipX}
         y={view.chipY}
