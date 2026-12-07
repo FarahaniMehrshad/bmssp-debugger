@@ -334,3 +334,67 @@
   min-width: 112px;
   text-align: right;
 }
+
+/* Before/after marks, used where a structure is drawn as one side of a pair. */
+.item.markAdded,
+.heapCell.markAdded {
+  background: rgba(63, 208, 201, 0.22);
+  color: #c4fbf6;
+  box-shadow: inset 0 0 0 1px rgba(63, 208, 201, 0.75);
+}
+
+.item.markLowered,
+.heapCell.markLowered {
+  background: rgba(255, 194, 77, 0.18);
+  color: #ffe2a6;
+  box-shadow: inset 0 0 0 1px rgba(255, 194, 77, 0.7);
+}
+
+.item.markRemoved,
+.heapCell.markRemoved {
+  opacity: 0.55;
+  text-decoration: line-through;
+  box-shadow: inset 0 0 0 1px rgba(255, 110, 110, 0.6);
+}
+
+/* A smaller drawing for the trace screen's before/after column. */
+.compact .queueStats {
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin-bottom: 8px;
+  font-size: 10.5px;
+}
+
+.compact .zoneTitle {
+  margin-bottom: 5px;
+  font-size: 9.5px;
+}
+
+.compact .blockRow {
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.compact .blockRow:last-child {
+  margin-bottom: 0;
+}
+
+.compact .block {
+  padding: 4px 6px;
+  min-width: 0;
+}
+
+.compact .heapCaption {
+  margin-bottom: 6px;
+}
+
+.compact .heapRow {
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+
+.compact .heapCell {
+  min-width: 34px;
+  padding: 3px 6px;
+}

@@ -8,6 +8,7 @@ import styles from "./layout.module.css";
 const SCREENS = [
   { value: "studio", label: "Graph studio" },
   { value: "debugger", label: "Debugger" },
+  { value: "trace", label: "Trace" },
   { value: "dijkstra", label: "Dijkstra" },
   { value: "compare", label: "Compare" },
   { value: "benchmark", label: "Benchmark" },

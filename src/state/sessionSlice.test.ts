@@ -9,6 +9,15 @@ describe("sessionReducer", () => {
     expect(switched.screen).toBe("debugger");
   });
 
+  it("switches the trace screen's algorithm and starts that run from its first step", () => {
+    const deep = { ...initialSessionState, screen: "trace" as const, stepIndex: 40 };
+    const next = sessionReducer(deep, { type: "trace/algorithm", algorithm: "Dijkstra" });
+    expect(next.traceAlgorithm).toBe("Dijkstra");
+    expect(next.stepIndex).toBe(0);
+    // Picking the algorithm already shown changes nothing.
+    expect(sessionReducer(deep, { type: "trace/algorithm", algorithm: "BMSSP" })).toBe(deep);
+  });
+
   it("clears a half-drawn edge when the tool changes", () => {
     const pending = sessionReducer(initialSessionState, { type: "edge/pendingFrom", id: 4 });
     expect(pending.pendingEdgeFrom).toBe(4);

@@ -13,7 +13,7 @@ export interface CallStackRow {
   readonly jumpTo: number;
 }
 
-const COLOR_BY_ALGORITHM: Record<AlgorithmName, string> = {
+export const COLOR_BY_ALGORITHM: Record<AlgorithmName, string> = {
   BMSSP: palette.frontier,
   FindPivots: palette.witness,
   BaseCase: palette.complete,
@@ -32,14 +32,9 @@ export function buildCallStackRows(
   const visit = (id: number): void => {
     const frame = frames[id];
     if (!frame) return;
-    const args =
-      frame.algorithm === "BMSSP"
-        ? `l=${frame.args.level}, B=${formatKey(frame.args.bound)}, |S|=${frame.args.sources.length}`
-        : `B=${formatKey(frame.args.bound)}, |S|=${frame.args.sources.length}`;
-
     rows.push({
       frameId: frame.id,
-      title: `${"·  ".repeat(frame.depth)}${frame.algorithm}(${args})`,
+      title: `${"·  ".repeat(frame.depth)}${describeCall(frame)}`,
       badge: frame.status,
       returns: describeReturn(frame),
       color: COLOR_BY_ALGORITHM[frame.algorithm],
@@ -54,7 +49,16 @@ export function buildCallStackRows(
   return rows;
 }
 
-function describeReturn(frame: Frame): string {
+/** The call as written in the listing, e.g. `BMSSP(l=2, B=∞, |S|=1)`. */
+export function describeCall(frame: Frame): string {
+  const args =
+    frame.algorithm === "BMSSP"
+      ? `l=${frame.args.level}, B=${formatKey(frame.args.bound)}, |S|=${frame.args.sources.length}`
+      : `B=${formatKey(frame.args.bound)}, |S|=${frame.args.sources.length}`;
+  return `${frame.algorithm}(${args})`;
+}
+
+export function describeReturn(frame: Frame): string {
   if (!frame.ret) return "running…";
   if (frame.ret.kind === "pivots") {
     return `→ |P|=${frame.ret.pivots.length}, |W|=${frame.ret.witnesses.length}`;
