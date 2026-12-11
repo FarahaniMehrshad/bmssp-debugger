@@ -14,6 +14,7 @@ import {
   type CallTimeline,
   type StepWindow,
 } from "../../view/callTraceView";
+import { describeOutOfOrder, listVertices, settleTrackMarks, type SettleOrder } from "../../view/settleOrder";
 import { structurePairs } from "../../view/structureSnapshots";
 import { GraphCanvas } from "../graph/GraphCanvas";
 import { Panel, PanelHeader, PanelTitle } from "../ui/Panel";
@@ -47,6 +48,8 @@ interface TimelineScreenProps {
   readonly afterTitle: string;
   /** Drawn at the start of the timeline's header: the BMSSP / Dijkstra switch. */
   readonly switcher?: ReactNode;
+  /** When given, a settle track marks where this run's settle order departs from Dijkstra's. */
+  readonly settleOrder?: SettleOrder;
 }
 
 /**
@@ -65,6 +68,7 @@ export function TimelineScreen({
   beforeTitle,
   afterTitle,
   switcher,
+  settleOrder,
 }: TimelineScreenProps) {
   const session = useSession();
   const dispatch = useSessionDispatch();
@@ -94,10 +98,23 @@ export function TimelineScreen({
     [trace, selected],
   );
 
+  const track = useMemo(
+    () => (settleOrder ? { label: "settle", marks: settleTrackMarks(settleOrder) } : undefined),
+    [settleOrder],
+  );
+  const early = settleOrder ? diff.settled.filter((v) => (settleOrder.byVertex[v]?.aheadOf.length ?? 0) > 0) : [];
+  const late = settleOrder ? diff.settled.filter((v) => (settleOrder.byVertex[v]?.behind.length ?? 0) > 0) : [];
+
   const select = (id: number) => {
     setPicked({ timeline, id });
     const call = timeline.calls[id];
     if (call) dispatch({ type: "step/goto", index: call.beforeStep });
+  };
+
+  // A settle mark selects the innermost bar running at that step.
+  const selectStep = (step: number) => {
+    const call = callAtStep(timeline, step);
+    if (call) select(call.id);
   };
 
   const openInDebugger = () => {
@@ -123,6 +140,14 @@ export function TimelineScreen({
               </span>
             ))}
           </span>
+          {settleOrder && (
+            <span
+              className={styles.settleStat}
+              title={`Dijkstra settles vertices in order of distance. ${settleOrder.inversions} pairs were settled the other way round (the farther one first).`}
+            >
+              settle order: first {settleOrder.matchingPrefix} as Dijkstra · {settleOrder.outOfOrder} out of order
+            </span>
+          )}
           <span className={styles.hint}>
             {timeline.calls.length} {unit} · wheel to zoom · drag to pan · arrow keys move · Enter
             opens the debugger
@@ -146,6 +171,8 @@ export function TimelineScreen({
           onSelect={select}
           onOpen={openInDebugger}
           cursorStep={session.stepIndex}
+          track={track}
+          onSelectStep={selectStep}
         />
         <FlameMinimap timeline={timeline} window={stepWindow} onWindow={setWindow} />
       </Panel>
@@ -182,6 +209,21 @@ export function TimelineScreen({
               title="Popped by BaseCase, so their distances are final, but not below B′, so not returned in U. The caller puts them back into D and a later call returns them."
             >
               kept back (final, not returned): <strong>{summarizeVertices(keptBack)}</strong>
+            </span>
+          )}
+          {settleOrder && (early.length > 0 || late.length > 0) && (
+            <span
+              className={[styles.meta, styles.outOfOrder].join(" ")}
+              title={describeOutOfOrder(settleOrder, diff.settled).join("\n")}
+            >
+              out of Dijkstra order:{" "}
+              {early.length > 0 && (
+                <strong className={styles.outOfOrderEarly}>▲ {listVertices(settleOrder, early)}</strong>
+              )}
+              {early.length > 0 && late.length > 0 && " · "}
+              {late.length > 0 && (
+                <strong className={styles.outOfOrderLate}>▼ {listVertices(settleOrder, late)}</strong>
+              )}
             </span>
           )}
           <button

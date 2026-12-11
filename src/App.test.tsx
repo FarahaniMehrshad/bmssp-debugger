@@ -155,6 +155,13 @@ describe("<AppShell /> on the trace screen, showing BMSSP", () => {
     expect(markup).toContain('role="treeitem"');
   });
 
+  it("adds a settle track that compares the settle order with Dijkstra's", () => {
+    expect(text).toContain("settle");
+    expect(text).toMatch(/settle order: first \d+ as Dijkstra · \d+ out of order/);
+    expect(text).toContain("▲ settled ahead of a closer vertex");
+    expect(markup).toMatch(/data-step="\d+"/);
+  });
+
   it("offers the LLM export with its detail levels", () => {
     expect(text).toContain("Export for LLM");
     expect(text).toMatch(/Operations \(\d+ steps\)/);

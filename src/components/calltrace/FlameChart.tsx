@@ -27,6 +27,28 @@ const MIN_BAR_PX = 0.75;
 const DRAG_THRESHOLD = 3;
 const TICK_SPACING_PX = 90;
 
+/** How a track mark is drawn: a plain tick, or ▲ / ▼ (or both) to flag something. */
+export type TrackMarkKind = "plain" | "up" | "down" | "both";
+
+export interface TrackMark {
+  readonly step: number;
+  readonly kind: TrackMarkKind;
+  /** Tooltip. */
+  readonly title: string;
+}
+
+/** An extra row under the bars with marks at single steps, e.g. where vertices were settled. */
+export interface TimelineTrack {
+  readonly label: string;
+  readonly marks: readonly TrackMark[];
+}
+
+export const TRACK_COLORS = {
+  plain: "#3fd0c9",
+  up: "#ff8a4c",
+  down: "#c58cff",
+} as const;
+
 interface FlameChartProps {
   readonly timeline: CallTimeline;
   readonly window: StepWindow;
@@ -36,6 +58,9 @@ interface FlameChartProps {
   readonly onOpen: () => void;
   /** The debugger's current step, drawn as a thin cursor. */
   readonly cursorStep: number;
+  readonly track?: TimelineTrack;
+  /** A track mark was clicked. */
+  readonly onSelectStep?: (step: number) => void;
 }
 
 const KEY_DIRECTIONS: Record<string, CallDirection> = {
@@ -57,6 +82,8 @@ export function FlameChart({
   onSelect,
   onOpen,
   cursorStep,
+  track,
+  onSelectStep,
 }: FlameChartProps) {
   const [containerRef, width] = useMeasuredWidth<HTMLDivElement>(900);
   const svgRef = useRef<SVGSVGElement | null>(null);
@@ -67,7 +94,8 @@ export function FlameChart({
   const plotW = Math.max(40, width - GUTTER - RIGHT_PAD);
   const span = Math.max(1e-9, win.to - win.from);
   const xOf = (step: number) => GUTTER + ((step - win.from) / span) * plotW;
-  const height = AXIS_H + rowLabels.length * ROW_H + 4;
+  const trackY = AXIS_H + rowLabels.length * ROW_H;
+  const height = trackY + (track ? ROW_H : 0) + 4;
 
   const highlighted = useMemo(
     () => new Set(ancestorsOf(timeline, selectedId)),
@@ -131,6 +159,11 @@ export function FlameChart({
 
   const onClick = (event: MouseEvent<SVGSVGElement>) => {
     if (suppressClick.current) return;
+    const mark = (event.target as Element).closest("[data-step]");
+    if (mark) {
+      onSelectStep?.(Number(mark.getAttribute("data-step")));
+      return;
+    }
     const id = callFromEvent(event);
     if (id !== null) onSelect(id);
   };
@@ -242,11 +275,48 @@ export function FlameChart({
 
         <g clipPath="url(#flame-plot)">{bars}</g>
 
+        {track && (
+          <g>
+            <rect className={styles.trackRow} x={GUTTER} y={trackY} width={plotW} height={ROW_H} />
+            <text className={styles.rowLabel} x={GUTTER - 8} y={trackY + ROW_H / 2 + 4}>
+              {track.label}
+            </text>
+            <g clipPath="url(#flame-plot)">
+              {track.marks.map((mark) =>
+                mark.step + 1 <= win.from || mark.step >= win.to ? null : (
+                  <Mark key={mark.step} mark={mark} x={xOf(mark.step + 0.5)} y={trackY} />
+                ),
+              )}
+            </g>
+          </g>
+        )}
+
         {cursorX >= GUTTER && cursorX <= GUTTER + plotW && (
           <line className={styles.cursor} x1={cursorX} x2={cursorX} y1={AXIS_H - 4} y2={height} />
         )}
       </svg>
     </div>
+  );
+}
+
+/** One track mark: ▲ in the upper half, ▼ in the lower half, or a faint tick. */
+function Mark({ mark, x, y }: { readonly mark: TrackMark; readonly x: number; readonly y: number }) {
+  const mid = y + ROW_H / 2;
+  const up = mark.kind === "up" || mark.kind === "both";
+  const down = mark.kind === "down" || mark.kind === "both";
+  return (
+    <g data-step={mark.step} className={styles.mark}>
+      <title>{mark.title}</title>
+      <rect x={x - 5} y={y + 1} width={10} height={ROW_H - 2} fill="transparent" />
+      {mark.kind === "plain" ? (
+        <line x1={x} x2={x} y1={mid - 5} y2={mid + 5} stroke={TRACK_COLORS.plain} strokeOpacity={0.55} />
+      ) : (
+        <>
+          {up && <path d={`M ${x - 4.5} ${mid - 1} L ${x + 4.5} ${mid - 1} L ${x} ${mid - 8} Z`} fill={TRACK_COLORS.up} />}
+          {down && <path d={`M ${x - 4.5} ${mid + 1} L ${x + 4.5} ${mid + 1} L ${x} ${mid + 8} Z`} fill={TRACK_COLORS.down} />}
+        </>
+      )}
+    </g>
   );
 }
 
