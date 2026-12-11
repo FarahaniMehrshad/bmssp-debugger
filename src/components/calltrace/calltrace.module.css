@@ -43,6 +43,13 @@
   border: 1px dashed var(--text-muted);
 }
 
+.settleStat {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  color: var(--text-muted);
+  cursor: help;
+}
+
 .hint {
   margin-left: auto;
   font-size: 10.5px;
@@ -156,6 +163,33 @@
   stroke-dasharray: 2 2;
   opacity: 0.7;
   pointer-events: none;
+}
+
+.trackRow {
+  fill: rgba(150, 180, 255, 0.04);
+  stroke: rgba(150, 180, 255, 0.08);
+  stroke-width: 1;
+}
+
+.mark {
+  cursor: pointer;
+}
+
+.mark:hover path,
+.mark:hover line {
+  filter: brightness(1.35);
+}
+
+.outOfOrder strong {
+  font-weight: 500;
+}
+
+.outOfOrderEarly {
+  color: #ffb48a;
+}
+
+.outOfOrderLate {
+  color: #dcb8ff;
 }
 
 .minimap {

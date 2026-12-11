@@ -5,7 +5,9 @@ import { palette } from "../../styles/palette";
 import { COLOR_BY_ALGORITHM } from "../../view/callStackView";
 import { buildCallTimeline, OWN_STEPS_COLOR } from "../../view/callTraceView";
 import { buildDijkstraTimeline, DIJKSTRA_COLORS } from "../../view/dijkstraTimelineView";
+import { buildSettleOrder } from "../../view/settleOrder";
 import { TabBar } from "../ui/TabBar";
+import { TRACK_COLORS } from "./FlameChart";
 import { TimelineScreen, type LegendEntry } from "./TimelineScreen";
 import styles from "./calltrace.module.css";
 
@@ -21,6 +23,8 @@ const BMSSP_LEGEND: readonly LegendEntry[] = [
   { label: "while loop", color: palette.pivot },
   { label: "own steps (setup · init · pull · ret)", color: OWN_STEPS_COLOR },
   { label: "partial", color: palette.vertexLabel, dashed: true },
+  { label: "▲ settled ahead of a closer vertex", color: TRACK_COLORS.up },
+  { label: "▼ settled after a farther one", color: TRACK_COLORS.down },
 ];
 
 const DIJKSTRA_LEGEND: readonly LegendEntry[] = [
@@ -65,6 +69,7 @@ interface TimelineProps {
 function BmsspTimeline({ switcher }: TimelineProps) {
   const trace = useTrace();
   const timeline = useMemo(() => buildCallTimeline(trace), [trace]);
+  const settleOrder = useMemo(() => buildSettleOrder(trace), [trace]);
   return (
     <TimelineScreen
       algorithm="BMSSP"
@@ -77,6 +82,7 @@ function BmsspTimeline({ switcher }: TimelineProps) {
       beforeTitle="Before call"
       afterTitle="After return"
       switcher={switcher}
+      settleOrder={settleOrder}
     />
   );
 }
