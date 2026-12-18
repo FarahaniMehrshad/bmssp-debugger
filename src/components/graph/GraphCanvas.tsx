@@ -1,14 +1,18 @@
 import { useMemo, useState } from "react";
+import { buildAdjacency } from "../../core/graph/adjacency";
+import { shortestPathTree } from "../../core/graph/dijkstra";
 import type { TraceStep } from "../../core/trace/types";
 import { useCurrentStep } from "../../hooks/useCurrentStep";
 import { useGraphInteraction } from "../../hooks/useGraphInteraction";
 import { useSession, useWorkspace } from "../../hooks/useAppState";
 import { buildEdgeViews, buildVertexViews, canvasViewBox } from "../../view/graphView";
 import { computeHighlights } from "../../view/highlights";
+import { branchColors, pathStyles } from "../../view/pathColors";
 import { Panel, PanelHeader, PanelTitle } from "../ui/Panel";
 import { ArrowMarkers } from "./ArrowMarkers";
 import { EdgeChip, EdgeLine } from "./EdgeShape";
 import { GraphLegend } from "./GraphLegend";
+import { PathColoringControl } from "./PathColoringControl";
 import { VertexShape } from "./VertexShape";
 import { ZoomControls } from "./ZoomControls";
 import styles from "./graph.module.css";
@@ -47,9 +51,26 @@ export function GraphCanvas({ replay }: GraphCanvasProps) {
     [debugging, step],
   );
 
+  // The final tree, never a step's partial one, so an edge keeps its color
+  // from the moment it appears; the same on every screen and pane.
+  const { topology } = workspace.document;
+  const treeColors = useMemo(
+    () =>
+      session.pathColoring === "off"
+        ? null
+        : branchColors(shortestPathTree(topology, buildAdjacency(topology)), topology.source),
+    [topology, session.pathColoring],
+  );
+  const paths = useMemo(
+    () =>
+      treeColors &&
+      pathStyles(topology, treeColors, session.pathColoring, debugging ? highlights.complete : null),
+    [topology, treeColors, session.pathColoring, debugging, highlights],
+  );
+
   const edgeViews = useMemo(
-    () => buildEdgeViews(workspace.document, highlights, debugging && step ? step.predecessors : null),
-    [workspace.document, highlights, debugging, step],
+    () => buildEdgeViews(workspace.document, highlights, debugging && step ? step.predecessors : null, paths),
+    [workspace.document, highlights, debugging, step, paths],
   );
 
   const vertexViews = useMemo(
@@ -89,7 +110,10 @@ export function GraphCanvas({ replay }: GraphCanvasProps) {
               : ""
             : "drag vertices to reposition"}
         </span>
-        {!replay && <GraphLegend />}
+        <div className={styles.headerTools}>
+          {!replay && <GraphLegend />}
+          <PathColoringControl />
+        </div>
       </PanelHeader>
 
       <div className={styles.stage}>

@@ -63,6 +63,13 @@ describe("sessionReducer", () => {
     expect(screenX).toBeCloseTo(100, 6);
   });
 
+  it("starts with path coloring off and switches its mode", () => {
+    expect(initialSessionState.pathColoring).toBe("off");
+    const full = sessionReducer(initialSessionState, { type: "paths/mode", mode: "full" });
+    expect(full.pathColoring).toBe("full");
+    expect(sessionReducer(full, { type: "paths/mode", mode: "completed" }).pathColoring).toBe("completed");
+  });
+
   it("resets the viewport", () => {
     const panned = sessionReducer(initialSessionState, { type: "viewport/pan", x: 30, y: -10 });
     expect(panned.viewport).toEqual({ ...IDENTITY_VIEWPORT, x: 30, y: -10 });

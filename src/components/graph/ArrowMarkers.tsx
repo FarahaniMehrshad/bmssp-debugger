@@ -1,10 +1,13 @@
 import { palette } from "../../styles/palette";
+import { pathMarkerId } from "../../view/graphView";
 
 const MARKERS = [
   { id: "arrow-idle", fill: "#37445e", size: 5 },
   { id: "arrow-tree", fill: palette.frontier, size: 5 },
   { id: "arrow-forest", fill: palette.witness, size: 5 },
   { id: "arrow-active", fill: palette.active, size: 6 },
+  // One per branch hue, for the shortest-path coloring.
+  ...palette.pathColors.map((fill) => ({ id: pathMarkerId(fill), fill, size: 5 })),
 ] as const;
 
 /** Arrowheads referenced by `marker-end` on each edge path. */

@@ -14,6 +14,7 @@ import type { GraphDocument, VertexId } from "../core/graph/types";
 import { formatNumber } from "../core/util/format";
 import { palette } from "../styles/palette";
 import type { Highlights } from "./highlights";
+import type { PathStyle } from "./pathColors";
 
 export { VERTEX_RADIUS } from "../core/graph/geometry";
 
@@ -22,6 +23,10 @@ export interface EdgeView {
   readonly path: string;
   readonly stroke: string;
   readonly strokeWidth: number;
+  /** SVG `stroke-dasharray`, or "" for a solid line. */
+  readonly dash: string;
+  /** Applies to the arrowhead too, unlike `stroke-opacity`. */
+  readonly opacity: number;
   readonly marker: string;
   readonly animated: boolean;
   readonly weight: string;
@@ -60,11 +65,16 @@ export interface VertexView {
  * distinct arcs rather than one overlapping segment. The curve and the chip
  * position come from `core/graph/geometry`, the same code the layout checks
  * its drawings against.
+ *
+ * `pathStyles`, when given, colors the shortest-path tree by branch (see
+ * `view/pathColors`) and dims every other idle edge. Precedence, later wins:
+ * idle < current tree < path color < witness forest < active.
  */
 export function buildEdgeViews(
   document: GraphDocument,
   highlights: Highlights,
   predecessors: readonly number[] | null,
+  pathStyles: ReadonlyMap<number, PathStyle> | null = null,
 ): EdgeView[] {
   const { edges } = document.topology;
   const reciprocal = reciprocalKeys(document.topology);
@@ -81,24 +91,39 @@ export function buildEdgeViews(
     const isActive = index === highlights.activeEdge;
     const isForest = highlights.forest.has(index);
     const isTree = predecessors !== null && predecessors[edge.v] === edge.u;
+    const path = pathStyles?.get(index);
 
     let stroke: string = palette.edgeIdle;
     let strokeWidth = 1.3;
     let marker = "url(#arrow-idle)";
+    let dash = "";
+    let opacity = pathStyles ? 0.55 : 1;
     if (isTree) {
       stroke = palette.edgeTree;
       strokeWidth = 1.9;
       marker = "url(#arrow-tree)";
+      opacity = 1;
+    }
+    if (path) {
+      stroke = path.color;
+      marker = `url(#${pathMarkerId(path.color)})`;
+      strokeWidth = path.solid ? 2.6 : 1.6;
+      dash = path.solid ? "" : "5 4";
+      opacity = path.solid ? 1 : 0.45;
     }
     if (isForest) {
       stroke = palette.witness;
       strokeWidth = 2.2;
       marker = "url(#arrow-forest)";
+      dash = "";
+      opacity = 1;
     }
     if (isActive) {
       stroke = highlights.probing ? palette.probe : palette.active;
       strokeWidth = 3.2;
       marker = "url(#arrow-active)";
+      dash = "";
+      opacity = 1;
     }
 
     const weight = label.weight;
@@ -110,6 +135,8 @@ export function buildEdgeViews(
       path: `M ${start.x.toFixed(1)} ${start.y.toFixed(1)} Q ${control.x.toFixed(1)} ${control.y.toFixed(1)} ${end.x.toFixed(1)} ${end.y.toFixed(1)}`,
       stroke,
       strokeWidth,
+      dash,
+      opacity,
       marker,
       animated: isActive,
       weight,
@@ -125,6 +152,12 @@ export function buildEdgeViews(
   });
 
   return views;
+}
+
+/** The arrowhead `ArrowMarkers` defines for one of `palette.pathColors`. */
+export function pathMarkerId(color: string): string {
+  const slot = (palette.pathColors as readonly string[]).indexOf(color);
+  return slot < 0 ? "arrow-tree" : `arrow-path-${slot}`;
 }
 
 /**

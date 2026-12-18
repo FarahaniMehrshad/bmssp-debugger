@@ -5,7 +5,8 @@ import { TRACE_NOTE_GRAPH } from "../core/testing/fixtures";
 import type { GraphDocument } from "../core/graph/types";
 import { buildCallStackRows } from "./callStackView";
 import { buildCodeLines } from "./codeView";
-import { buildEdgeViews, buildVertexViews, canvasViewBox } from "./graphView";
+import { buildEdgeViews, buildVertexViews, canvasViewBox, pathMarkerId } from "./graphView";
+import { palette } from "../styles/palette";
 import { placeEdgeLabels } from "../core/graph/geometry";
 import { computeHighlights, NO_HIGHLIGHTS } from "./highlights";
 import { buildHeapRows, buildInsertedBlocks, buildPrependedBlocks } from "./structureView";
@@ -60,6 +61,37 @@ describe("buildEdgeViews", () => {
     const active = buildEdgeViews(document, { ...NO_HIGHLIGHTS, activeEdge: 2 }, null);
     expect(active[2]?.animated).toBe(true);
     expect(active[1]?.animated).toBe(false);
+  });
+
+  describe("with path styles", () => {
+    const [hue] = palette.pathColors;
+    const styles = new Map([
+      [0, { color: hue, solid: true }],
+      [2, { color: hue, solid: false }],
+    ]);
+    const colored = buildEdgeViews(document, NO_HIGHLIGHTS, null, styles);
+
+    it("draws a solid tree edge in its branch color with a matching arrowhead", () => {
+      expect(colored[0]).toMatchObject({ stroke: hue, dash: "", opacity: 1, marker: `url(#${pathMarkerId(hue)})` });
+    });
+
+    it("draws an edge whose head is not complete as a faint dashed ghost", () => {
+      expect(colored[2]?.stroke).toBe(hue);
+      expect(colored[2]?.dash).not.toBe("");
+      expect(colored[2]?.opacity).toBeLessThan(1);
+    });
+
+    it("dims the edges outside the tree", () => {
+      expect(colored[1]?.stroke).toBe(palette.edgeIdle);
+      expect(colored[1]?.opacity).toBeLessThan(1);
+      expect(views[1]?.opacity).toBe(1);
+    });
+
+    it("lets the active edge and the witness forest win over path colors", () => {
+      const active = buildEdgeViews(document, { ...NO_HIGHLIGHTS, activeEdge: 2, forest: new Set([0]) }, null, styles);
+      expect(active[2]).toMatchObject({ stroke: palette.active, dash: "", opacity: 1 });
+      expect(active[0]).toMatchObject({ stroke: palette.witness, opacity: 1 });
+    });
   });
 });
 
