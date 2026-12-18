@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
+import { runDijkstraTrace } from "../core/algorithm/runTrace";
 import { buildAdjacency } from "../core/graph/adjacency";
 import { shortestPathTree } from "../core/graph/dijkstra";
 import { DISCONNECTED_GRAPH, TRACE_NOTE_GRAPH } from "../core/testing/fixtures";
 import type { GraphTopology } from "../core/graph/types";
 import { palette } from "../styles/palette";
-import { branchColors, pathStyles } from "./pathColors";
+import { branchColors, pathStyles, treeFromLabels } from "./pathColors";
 
 const treeOf = (topology: GraphTopology) => shortestPathTree(topology, buildAdjacency(topology));
 
@@ -45,6 +46,38 @@ describe("branchColors", () => {
   it("colors nothing a source cannot reach", () => {
     const disconnected = branchColors(treeOf(DISCONNECTED_GRAPH), 0);
     expect([...disconnected.keys()].sort()).toEqual([0, 1]);
+  });
+});
+
+describe("treeFromLabels", () => {
+  // s→x 1, x→v 1, s→y 0, y→z 0, z→v 2: both paths to v have length 2. BMSSP
+  // takes the 2-hop one through x; heap Dijkstra settles y and z first and
+  // keeps the path through z.
+  const tie: GraphTopology = {
+    order: 5,
+    source: 0,
+    edges: [
+      { u: 0, v: 1, w: 1 },
+      { u: 1, v: 2, w: 1 },
+      { u: 0, v: 3, w: 0 },
+      { u: 3, v: 4, w: 0 },
+      { u: 4, v: 2, w: 2 },
+    ],
+  };
+
+  it("reads the tree heap Dijkstra built, not the BMSSP one", () => {
+    const trace = runDijkstraTrace(tie);
+    const final = trace.steps.at(-1)!;
+    const tree = treeFromLabels(tie, buildAdjacency(tie), final.predecessors, final.distances);
+    expect(tree.predecessorEdges[2]).toBe(4);
+    expect(treeOf(tie).predecessorEdges[2]).toBe(1);
+    expect(branchColors(tree, 0).get(4)).toBe(branchColors(tree, 0).get(2));
+  });
+
+  it("picks the tight edge among parallel ones", () => {
+    const parallel: GraphTopology = { order: 2, source: 0, edges: [{ u: 0, v: 1, w: 5 }, { u: 0, v: 1, w: 2 }] };
+    const tree = treeFromLabels(parallel, buildAdjacency(parallel), [-1, 0], [0, 2]);
+    expect(tree.predecessorEdges).toEqual([-1, 1]);
   });
 });
 

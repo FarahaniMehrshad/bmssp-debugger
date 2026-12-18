@@ -68,7 +68,8 @@ export interface VertexView {
  *
  * `pathStyles`, when given, colors the shortest-path tree by branch (see
  * `view/pathColors`) and dims every other idle edge. Precedence, later wins:
- * idle < current tree < path color < witness forest < active.
+ * idle < ghost path < current tree < solid path < witness forest < active,
+ * so a tentative tree edge whose head is not complete yet stays visible.
  */
 export function buildEdgeViews(
   document: GraphDocument,
@@ -104,7 +105,7 @@ export function buildEdgeViews(
       marker = "url(#arrow-tree)";
       opacity = 1;
     }
-    if (path) {
+    if (path && (path.solid || !isTree)) {
       stroke = path.color;
       marker = `url(#${pathMarkerId(path.color)})`;
       strokeWidth = path.solid ? 2.6 : 1.6;

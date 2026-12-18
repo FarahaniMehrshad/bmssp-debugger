@@ -1,5 +1,5 @@
 import type { ShortestPathTree } from "../core/graph/dijkstra";
-import type { GraphTopology, VertexId } from "../core/graph/types";
+import type { AdjacencyIndex, GraphTopology, VertexId } from "../core/graph/types";
 import { palette } from "../styles/palette";
 
 /** How the canvas shows the shortest-path tree. */
@@ -64,6 +64,27 @@ export function branchColors(
     if (hue !== undefined) colors.set(edge, hue);
   });
   return colors;
+}
+
+/**
+ * The tree a finished run built, read off its final labels: for each v, the
+ * lowest-index edge pred(v) → v that is tight (d[u] + w = d[v]). That is the
+ * edge a strict `<` relaxation over out-edges in index order keeps, as in
+ * `heapDijkstra`.
+ */
+export function treeFromLabels(
+  topology: GraphTopology,
+  adjacency: AdjacencyIndex,
+  predecessors: readonly number[],
+  distances: readonly number[],
+): Pick<ShortestPathTree, "predecessors" | "predecessorEdges"> {
+  const predecessorEdges = predecessors.map((u, v) => {
+    if (u < 0) return -1;
+    const into = (adjacency.outgoing[u] ?? []).filter((index) => topology.edges[index]?.v === v);
+    const tight = into.find((index) => (distances[u] ?? Infinity) + (topology.edges[index]?.w ?? Infinity) === distances[v]);
+    return tight ?? into[0] ?? -1;
+  });
+  return { predecessors, predecessorEdges };
 }
 
 /**

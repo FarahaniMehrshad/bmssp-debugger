@@ -87,6 +87,14 @@ describe("buildEdgeViews", () => {
       expect(views[1]?.opacity).toBe(1);
     });
 
+    it("keeps a tentative tree edge visible while its head is not complete", () => {
+      const predecessors = [-1, 0, -1, 1, -1, -1, -1, -1];
+      const tentative = buildEdgeViews(document, NO_HIGHLIGHTS, predecessors, styles);
+      expect(tentative[2]).toMatchObject({ stroke: palette.edgeTree, dash: "", opacity: 1 });
+      // A complete edge still takes its branch color over the tree highlight.
+      expect(tentative[0]).toMatchObject({ stroke: hue, opacity: 1 });
+    });
+
     it("lets the active edge and the witness forest win over path colors", () => {
       const active = buildEdgeViews(document, { ...NO_HIGHLIGHTS, activeEdge: 2, forest: new Set([0]) }, null, styles);
       expect(active[2]).toMatchObject({ stroke: palette.active, dash: "", opacity: 1 });

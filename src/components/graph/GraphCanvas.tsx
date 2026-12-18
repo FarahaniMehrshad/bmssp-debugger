@@ -4,10 +4,10 @@ import { shortestPathTree } from "../../core/graph/dijkstra";
 import type { TraceStep } from "../../core/trace/types";
 import { useCurrentStep } from "../../hooks/useCurrentStep";
 import { useGraphInteraction } from "../../hooks/useGraphInteraction";
-import { useSession, useWorkspace } from "../../hooks/useAppState";
+import { useDijkstraTrace, useSession, useWorkspace } from "../../hooks/useAppState";
 import { buildEdgeViews, buildVertexViews, canvasViewBox } from "../../view/graphView";
 import { computeHighlights } from "../../view/highlights";
-import { branchColors, pathStyles } from "../../view/pathColors";
+import { branchColors, pathStyles, treeFromLabels } from "../../view/pathColors";
 import { Panel, PanelHeader, PanelTitle } from "../ui/Panel";
 import { ArrowMarkers } from "./ArrowMarkers";
 import { EdgeChip, EdgeLine } from "./EdgeShape";
@@ -41,6 +41,7 @@ export function GraphCanvas({ replay }: GraphCanvasProps) {
   const workspace = useWorkspace();
   const session = useSession();
   const current = useCurrentStep();
+  const dijkstraTrace = useDijkstraTrace();
   const interaction = useGraphInteraction();
 
   const step = replay ? replay.step : current.step;
@@ -52,15 +53,20 @@ export function GraphCanvas({ replay }: GraphCanvasProps) {
   );
 
   // The final tree, never a step's partial one, so an edge keeps its color
-  // from the moment it appears; the same on every screen and pane.
+  // from the moment it appears. BMSSP ends with `shortestPathTree`'s tree;
+  // heap Dijkstra keeps the first of two equal paths, so its own run's final
+  // labels decide there.
   const { topology } = workspace.document;
-  const treeColors = useMemo(
-    () =>
-      session.pathColoring === "off"
-        ? null
-        : branchColors(shortestPathTree(topology, buildAdjacency(topology)), topology.source),
-    [topology, session.pathColoring],
-  );
+  const dijkstraRun = debugging && step?.algorithm === "Dijkstra";
+  const treeColors = useMemo(() => {
+    if (session.pathColoring === "off") return null;
+    const adjacency = buildAdjacency(topology);
+    const final = dijkstraRun ? dijkstraTrace.steps.at(-1) : undefined;
+    const tree = final
+      ? treeFromLabels(topology, adjacency, final.predecessors, final.distances)
+      : shortestPathTree(topology, adjacency);
+    return branchColors(tree, topology.source);
+  }, [topology, session.pathColoring, dijkstraRun, dijkstraTrace]);
   const paths = useMemo(
     () =>
       treeColors &&
