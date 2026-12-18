@@ -3,6 +3,7 @@ import type { VertexId } from "../core/graph/types";
 import type { Granularity } from "../core/trace/navigation";
 import type { AlgorithmName } from "../core/trace/types";
 import { clamp } from "../core/util/format";
+import type { PathColoring } from "../view/pathColors";
 
 export type Screen = "studio" | "debugger" | "trace" | "dijkstra" | "compare" | "benchmark";
 /** Which run the Trace screen lays out. */
@@ -38,6 +39,8 @@ export interface SessionState {
   /** Position on the Compare screen's shared scrubber. */
   readonly comparePosition: number;
   readonly traceAlgorithm: TraceAlgorithm;
+  /** Whether and how the canvas colors the shortest-path tree; shared by every canvas. */
+  readonly pathColoring: PathColoring;
 }
 
 export const initialSessionState: SessionState = {
@@ -53,6 +56,7 @@ export const initialSessionState: SessionState = {
   syncMode: "settled",
   comparePosition: 0,
   traceAlgorithm: "BMSSP",
+  pathColoring: "off",
 };
 
 export type SessionAction =
@@ -68,6 +72,7 @@ export type SessionAction =
   | { readonly type: "viewport/pan"; readonly x: number; readonly y: number }
   | { readonly type: "viewport/reset" }
   | { readonly type: "compare/goto"; readonly position: number }
+  | { readonly type: "paths/mode"; readonly mode: PathColoring }
   /** Switches the Trace screen's run; the step index belongs to the old run, so it starts over. */
   | { readonly type: "trace/algorithm"; readonly algorithm: TraceAlgorithm }
   /** `position` re-anchors the scrubber in the new mode so the reader keeps their place. */
@@ -106,6 +111,8 @@ export function sessionReducer(state: SessionState, action: SessionAction): Sess
     case "compare/goto":
       // Clamped against the alignment by `useComparison`, like `stepIndex`.
       return { ...state, comparePosition: Math.max(0, action.position) };
+    case "paths/mode":
+      return { ...state, pathColoring: action.mode };
     case "compare/sync":
       return { ...state, syncMode: action.mode, comparePosition: Math.max(0, action.position) };
     default:

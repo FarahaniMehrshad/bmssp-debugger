@@ -39,6 +39,14 @@ export const palette = {
   edgeLabel: "#93a5c4",
   edgeLabelActive: "#ffd88a",
 
+  // One hue per branch of the shortest-path tree out of s, in this order.
+  // The dataviz reference palette's dark steps; validated against the canvas
+  // (#0b1220, dark, adjacent pairs): lightness band, chroma, CVD and
+  // normal-vision separation and 3:1 contrast all pass. Branches can meet
+  // anywhere on a drawing, and not every non-adjacent pair clears those floors
+  // (orange/red and aqua/magenta are closest), so the arrows still carry the path.
+  pathColors: ["#338ced", "#e76624", "#00a888", "#d28e05", "#e24d8b", "#0aac23", "#9887ef", "#eb6263"],
+
   distanceUnknown: "#68758e",
   distanceKnown: "#8ceae2",
 

@@ -22,6 +22,8 @@ export const EdgeLine = memo(function EdgeLine({ view, onSelect }: EdgeShapeProp
         fill="none"
         stroke={view.stroke}
         strokeWidth={view.strokeWidth}
+        strokeDasharray={view.dash || undefined}
+        opacity={view.opacity}
         markerEnd={view.marker}
       />
     </g>
